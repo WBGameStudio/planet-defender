@@ -1,0 +1,33 @@
+{
+    "$schema": "https://bridge.playgama.com/v2/stable/schema.json",
+    "advertisement": {
+        "interstitial": {
+            "preloadOnStart": true,
+            "placements": [
+                { "id": "level_up" },
+                { "id": "game_over" },
+                { "id": "main_menu" }
+            ]
+        },
+        "rewarded": {
+            "preloadOnStart": true,
+            "placements": [
+                { "id": "revive" },
+                { "id": "double_gold" },
+                { "id": "upgrade_free" },
+                { "id": "daily_double" }
+            ]
+        },
+        "useBuiltInErrorPopup": true,
+        "backfillId": ""
+    },
+    "saas": {
+        "publicToken": "cmw0raw1k01romh0h4hum0q6v",
+        "leaderboards": { "platforms": ["playgama", "qa_tool"] }
+    },
+    "leaderboards": [
+        { "id": "planet_defender_best_score", "isMain": true }
+    ],
+    "payments": [],
+    "sendAnalyticsEvents": true
+}

@@ -72,6 +72,18 @@ float PDFbm(float2 p, int octaves)
 // reversed edges.
 float PDFall(float hi, float lo, float x) { return 1.0 - smoothstep(lo, hi, x); }
 
+// Sprite colours that carry data (meteor type, seeds) are authored as plain numbers, but a linear-colour project
+// converts them from sRGB on the way in. This undoes that, so 0.375 arrives as 0.375.
+float3 PDData(float3 c)
+{
+#if defined(UNITY_COLORSPACE_GAMMA)
+    return c;
+#else
+    float3 lo = c * 12.92, hi = 1.055 * pow(max(c, 0.0), 1.0 / 2.4) - 0.055;
+    return float3(c.r <= 0.0031308 ? lo.r : hi.r, c.g <= 0.0031308 ? lo.g : hi.g, c.b <= 0.0031308 ? lo.b : hi.b);
+#endif
+}
+
 float2x2 PDRot(float a) { float c = cos(a), s = sin(a); return float2x2(c, -s, s, c); }
 
 #endif

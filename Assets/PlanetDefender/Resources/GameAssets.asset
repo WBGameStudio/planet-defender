@@ -29,7 +29,8 @@ MonoBehaviour:
   star4: {fileID: 21300000, guid: 5134aca0733424c9cae0855c8a505b1f, type: 3}
   spark: {fileID: 21300000, guid: 4a38f593493614bf5a87a9a058fbdfc9, type: 3}
   bolt2D: {fileID: 21300000, guid: 347966db5d6a34069928c16d07fe3a8f, type: 3}
-  turret: {fileID: 21300000, guid: 83d3c9eab7a354aad9b0427d7c5ebc4c, type: 3}
+  satBody: {fileID: 21300000, guid: 0e725aed7c2f6416a9f298594fafa31b, type: 3}
+  satBarrel: {fileID: 21300000, guid: 2c8ab6b2287eb4eed9762962130ee518, type: 3}
   crosshair: {fileID: 21300000, guid: cd4d60991ef574387b0795e9ac675fde, type: 3}
   panel: {fileID: 21300000, guid: 63409a3964a0749a8b34d549e1b4029c, type: 3}
   panelOutline: {fileID: 21300000, guid: 73403a18b62f94109aba36b2abe36daa, type: 3}
@@ -86,6 +87,8 @@ MonoBehaviour:
   meteorTrail: {fileID: 8305637042111501589, guid: 9dbc90b58b8e3455f80f669f5a1e0ce0, type: 3}
   goldSparkle: {fileID: 3045338595113809775, guid: d5f31b0645e3f4eca81afdb443d433d4, type: 3}
   debris: {fileID: 2577026858711476400, guid: bceda9acda7a64e009bd897cce879bd1, type: 3}
+  planetBurn: {fileID: 3051195074761223108, guid: 307191066770b482cb48800f916fe1f6, type: 3}
   audio: {fileID: 11400000, guid: 19381d059e62c4051848ae26fb860027, type: 2}
   font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  titleFont: {fileID: 11400000, guid: 1d20331d431a54987bb5106bdb85c733, type: 2}
   volumeProfile: {fileID: 11400000, guid: da4203c1c8f27445bb61262667ae0a15, type: 2}

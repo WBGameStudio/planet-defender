@@ -12,6 +12,16 @@ namespace PlanetDefender
         public static int LanguageIndex => System.Array.IndexOf(Languages, Language);
         public static event System.Action Changed;
 
+        // Capitals (titles are upper case) and digits of each language: the display font is used only when it has all of them.
+        const string Latin = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        public static string TitleLetters => Language switch
+        {
+            "tr" => Latin + "ÇĞİÖŞÜ",
+            "ru" => "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ0123456789",
+            "es" => Latin + "ÁÉÍÓÚÑÜ",
+            _ => Latin,
+        };
+
         public static void SetLanguage(string language)
         {
             string code = string.IsNullOrEmpty(language) ? "en" : language.ToLowerInvariant();
@@ -69,7 +79,7 @@ namespace PlanetDefender
             {"title_a","PLANET"},{"title_b","DEFENDER"},{"loading","LOADING"},
             {"play","PLAY"},{"continue","CONTINUE RUN"},{"planets","PLANETS"},{"ranking","RANKING"},{"settings","SETTINGS"},
             {"best","BEST"},{"bank","BANK"},{"lives","{0} LIVES"},{"back","BACK"},
-            {"music","MUSIC"},{"sfx","SOUND"},{"language","LANGUAGE"},{"on","ON"},{"off","OFF"},
+            {"music","MUSIC"},{"sfx","SOUND"},{"vibration","VIBRATION"},{"language","LANGUAGE"},{"on","ON"},{"off","OFF"},
             {"buy","BUY"},{"select","SELECT"},{"selected","SELECTED"},{"locked","LOCKED"},{"free","FREE"},
             {"level","LEVEL"},{"lv","LV {0}"},{"level_up","LEVEL UP"},{"skip","SKIP"},{"session_gold","session gold"},
             {"combo","x{0} COMBO"},{"pause","PAUSED"},{"resume","RESUME"},{"end_run","END RUN"},
@@ -146,7 +156,7 @@ namespace PlanetDefender
             {"loading","YÜKLENİYOR"},
             {"play","OYNA"},{"continue","OYUNA DEVAM"},{"planets","GEZEGENLER"},{"ranking","SIRALAMA"},{"settings","AYARLAR"},
             {"best","REKOR"},{"bank","BANKA"},{"lives","{0} CAN"},{"back","GERİ"},
-            {"music","MÜZİK"},{"sfx","SES"},{"language","DİL"},{"on","AÇIK"},{"off","KAPALI"},
+            {"music","MÜZİK"},{"sfx","SES"},{"vibration","TİTREŞİM"},{"language","DİL"},{"on","AÇIK"},{"off","KAPALI"},
             {"buy","SATIN AL"},{"select","SEÇ"},{"selected","SEÇİLİ"},{"locked","KİLİTLİ"},{"free","ÜCRETSİZ"},
             {"level","SEVİYE"},{"lv","SV {0}"},{"level_up","SEVİYE ATLADIN"},{"skip","GEÇ"},{"session_gold","oturum altını"},
             {"combo","x{0} KOMBO"},{"pause","DURAKLATILDI"},{"resume","DEVAM"},{"end_run","OYUNU BİTİR"},
@@ -222,7 +232,7 @@ namespace PlanetDefender
             {"loading","ЗАГРУЗКА"},
             {"play","ИГРАТЬ"},{"continue","ПРОДОЛЖИТЬ"},{"planets","ПЛАНЕТЫ"},{"ranking","РЕЙТИНГ"},{"settings","НАСТРОЙКИ"},
             {"best","РЕКОРД"},{"bank","БАНК"},{"lives","ЖИЗНИ: {0}"},{"back","НАЗАД"},
-            {"music","МУЗЫКА"},{"sfx","ЗВУК"},{"language","ЯЗЫК"},{"on","ВКЛ"},{"off","ВЫКЛ"},
+            {"music","МУЗЫКА"},{"sfx","ЗВУК"},{"vibration","ВИБРАЦИЯ"},{"language","ЯЗЫК"},{"on","ВКЛ"},{"off","ВЫКЛ"},
             {"buy","КУПИТЬ"},{"select","ВЫБРАТЬ"},{"selected","ВЫБРАНО"},{"locked","ЗАКРЫТО"},{"free","БЕСПЛАТНО"},
             {"level","УРОВЕНЬ"},{"lv","УР {0}"},{"level_up","НОВЫЙ УРОВЕНЬ"},{"skip","ПРОПУСТИТЬ"},{"session_gold","золото забега"},
             {"combo","x{0} КОМБО"},{"pause","ПАУЗА"},{"resume","ПРОДОЛЖИТЬ"},{"end_run","ЗАВЕРШИТЬ"},
@@ -299,7 +309,7 @@ namespace PlanetDefender
             {"loading","CARGANDO"},
             {"play","JUGAR"},{"continue","CONTINUAR PARTIDA"},{"planets","PLANETAS"},{"ranking","CLASIFICACIÓN"},{"settings","AJUSTES"},
             {"best","RÉCORD"},{"bank","BANCO"},{"lives","{0} VIDAS"},{"back","VOLVER"},
-            {"music","MÚSICA"},{"sfx","SONIDO"},{"language","IDIOMA"},{"on","SÍ"},{"off","NO"},
+            {"music","MÚSICA"},{"sfx","SONIDO"},{"vibration","VIBRACIÓN"},{"language","IDIOMA"},{"on","SÍ"},{"off","NO"},
             {"buy","COMPRAR"},{"select","ELEGIR"},{"selected","ELEGIDO"},{"locked","BLOQUEADO"},{"free","GRATIS"},
             {"level","NIVEL"},{"lv","NV {0}"},{"level_up","¡SUBES DE NIVEL!"},{"skip","SALTAR"},{"session_gold","oro de la partida"},
             {"combo","x{0} COMBO"},{"pause","PAUSA"},{"resume","CONTINUAR"},{"end_run","TERMINAR"},

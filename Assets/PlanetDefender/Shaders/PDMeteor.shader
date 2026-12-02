@@ -1,6 +1,6 @@
 // Procedural meteor: lumpy rock silhouette, lit pseudo-sphere with bump from layered noise, impact craters,
-// a burning leading edge facing the planet, and type-specific detail (iron plates, magma seam, glowing damage
-// cracks). Per-instance data comes from the vertex colour so every meteor batches:
+// a burning leading edge facing the planet, and type-specific detail (an icy comet head for the fast type,
+// iron plates, magma seam, glowing damage cracks). Per-instance data comes from the vertex colour so every meteor batches:
 //   r = shape seed, g = type / 8, b = hit flash, a = damage (0..1).
 Shader "PD/Meteor"
 {
@@ -54,9 +54,10 @@ Shader "PD/Meteor"
 
             half4 frag(PDVaryings i) : SV_Target
             {
-                float seed = i.color.r * 97.13 + 3.1;
-                int type = (int)round(i.color.g * 8.0);   // 0 normal, 1 fast, 2 armored, 3 splitter, 4 big, 5 shard
-                float flash = i.color.b;
+                float3 data = PDData(i.color.rgb);
+                float seed = data.r * 97.13 + 3.1;
+                int type = (int)round(data.g * 8.0);   // 0 normal, 1 fast, 2 armored, 3 splitter, 4 big, 5 shard
+                float flash = data.b;
                 float damage = i.color.a;
 
                 float2 p = (i.uv - 0.5) * 2.0;
@@ -90,6 +91,8 @@ Shader "PD/Meteor"
                 float burn = saturate(facing * 0.85 + 0.15);
                 float halo = exp(-max(r - edge, 0) * 9.0) * (1.0 - mask) * burn * (type == 1 ? 1.4 : 1.0) * PDFall(1.0, 0.86, length(p));
                 float3 heat = _HeatColor.rgb * _HeatIntensity;
+                // Fast meteors are icy comet heads: they burn blue-white instead of orange.
+                if (type == 1) heat = float3(0.5, 1.05, 1.85) * _HeatIntensity * 0.85;
                 heat = lerp(heat, float3(0.45, 0.85, 1.6), _PD_Freeze * 0.85);
 
                 float3 color = 0;
@@ -120,6 +123,12 @@ Shader "PD/Meteor"
                     albedo *= 0.85 + PDNoise(q * 26.0 + seed) * 0.3;    // grain
 
                     float spec = 0;
+                    if (type == 1)
+                    {
+                        float frost = PDFbm(q * 6.0 + seed, 3);
+                        albedo = lerp(float3(0.36, 0.48, 0.62), float3(0.82, 0.9, 1.0), saturate(h * 0.8 + 0.45)) * (0.8 + frost * 0.4);
+                        spec = pow(saturate(dot(reflect(-L, N), float3(0, 0, 1))), 24.0) * 0.55;
+                    }
                     if (type == 2)
                     {
                         albedo = lerp(float3(0.36, 0.36, 0.40), float3(0.55, 0.54, 0.60), PDFbm(q * 5.0 + seed, 3));
@@ -143,7 +152,7 @@ Shader "PD/Meteor"
                     if (type == 3)
                     {
                         float seamLine = abs(q.x * 0.95 + (PDFbm(q * 3.0 + seed, 3) - 0.5) * 0.45);
-                        float magma = PDFall(0.075, 0.0, seamLine) * PDFall(1.0, 0.7, length(n2));
+                        float magma = PDFall(0.1, 0.0, seamLine) * PDFall(1.0, 0.7, length(n2));
                         color += float3(3.2, 1.25, 0.28) * magma * (0.75 + 0.25 * sin(_Time.y * 7.0 + seed));
                     }
                     if (damage > 0.01)

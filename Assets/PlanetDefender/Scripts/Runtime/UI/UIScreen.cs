@@ -148,19 +148,21 @@ namespace PlanetDefender
     // Music / sound / language. Shown from the main menu and from the pause screen.
     public sealed class SettingsScreen : UIScreen
     {
-        readonly UIKit.ButtonParts music, sound, language;
+        readonly UIKit.ButtonParts music, sound, haptics, language;
         readonly Image languageFlag;
         readonly RectTransform card;
         System.Action onClose;
 
         public SettingsScreen(Transform parent, GameManager game) : base(parent, "Settings", game, true, 0.94f)
         {
-            card = Modal(column, 410);
+            bool vibration = HapticsService.Supported;
+            card = Modal(column, vibration ? 478 : 410);
             var title = UIKit.Text(card, "Title", Loc.T("settings"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(320, 36));
             music = Row("Music", -86, () => { var a = AudioService.Instance; a.MusicMuted = !a.MusicMuted; Refresh(); });
             sound = Row("Sound", -154, () => { var a = AudioService.Instance; a.SfxMuted = !a.SfxMuted; Refresh(); });
-            language = Row("Language", -222, game.OpenLanguage);
+            if (vibration) haptics = Row("Haptics", -222, () => { HapticsService.Enabled = !HapticsService.Enabled; Refresh(); });
+            language = Row("Language", vibration ? -290 : -222, game.OpenLanguage);
             languageFlag = UIKit.Image(language.face.transform, "Flag", UIKit.Assets.flags[0], Color.white);
             languageFlag.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(36, 24));
             language.label.rectTransform.Stretch(60, 16, 0, 0);
@@ -183,6 +185,7 @@ namespace PlanetDefender
             var a = AudioService.Instance;
             music.SetLabel($"{Loc.T("music")}   {(a.MusicMuted ? Loc.T("off") : Loc.T("on"))}");
             sound.SetLabel($"{Loc.T("sfx")}   {(a.SfxMuted ? Loc.T("off") : Loc.T("on"))}");
+            haptics?.SetLabel($"{Loc.T("vibration")}   {(HapticsService.Enabled ? Loc.T("on") : Loc.T("off"))}");
             language.SetLabel($"{Loc.T("language")}   {Loc.NativeNames[Mathf.Max(0, Loc.LanguageIndex)].ToUpperInvariant()}");
             languageFlag.sprite = UIKit.Assets.flags[Mathf.Max(0, Loc.LanguageIndex)];
         }

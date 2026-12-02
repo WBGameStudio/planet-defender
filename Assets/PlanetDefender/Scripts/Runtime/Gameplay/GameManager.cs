@@ -35,6 +35,21 @@ namespace PlanetDefender
         bool firstRun, awaitingFirstPress, firstKillSent, firstGoldSent, firstLevelSent, bestAnnounced, pendingBreakAd, doubleGoldUsed;
         float bootReadyAt;
         Transform background;
+        Material backdrop;
+        Tween backdropTween;
+        // Nebula colours per sector (A glow, B glow, C dust); the last ones repeat. Sector 1 matches the authored look.
+        static readonly Color[][] SectorPalettes =
+        {
+            new[] { new Color(0.10f, 0.03f, 0.16f), new Color(0.01f, 0.07f, 0.12f), new Color(0.05f, 0.03f, 0.08f) },
+            new[] { new Color(0.02f, 0.05f, 0.15f), new Color(0.0f, 0.10f, 0.13f), new Color(0.02f, 0.04f, 0.09f) },
+            new[] { new Color(0.13f, 0.03f, 0.06f), new Color(0.10f, 0.05f, 0.02f), new Color(0.07f, 0.02f, 0.04f) },
+            new[] { new Color(0.02f, 0.09f, 0.07f), new Color(0.0f, 0.06f, 0.10f), new Color(0.02f, 0.06f, 0.05f) },
+            new[] { new Color(0.12f, 0.02f, 0.13f), new Color(0.03f, 0.03f, 0.14f), new Color(0.07f, 0.02f, 0.09f) },
+            new[] { new Color(0.10f, 0.07f, 0.02f), new Color(0.08f, 0.02f, 0.06f), new Color(0.06f, 0.04f, 0.02f) },
+        };
+        static readonly int NebulaA = Shader.PropertyToID("_NebulaA"), NebulaB = Shader.PropertyToID("_NebulaB"), NebulaC = Shader.PropertyToID("_NebulaC"),
+            FarPlanets = Shader.PropertyToID("_FarPlanets");
+        Tween farTween;
         float lastAspect;
         GameState stateBeforePause;
 
@@ -113,9 +128,13 @@ namespace PlanetDefender
             var juiceGo = new GameObject("CameraJuice");
             Juice = juiceGo.AddComponent<CameraJuice>();
             Juice.Init(mainCamera, assets.volumeProfile);
+            juiceGo.AddComponent<QualityTier>().Init(this, Juice);
             background = new GameObject("Starfield").transform;
             var bg = background.gameObject.AddComponent<SpriteRenderer>();
-            bg.sprite = assets.quad; bg.sharedMaterial = assets.starfield; bg.sortingOrder = -100;
+            backdrop = new Material(assets.starfield);   // own copy: sector colours change at run time
+            bg.sprite = assets.quad; bg.sharedMaterial = backdrop; bg.sortingOrder = -100;
+            SetBackdrop(0, 0f);
+            backdrop.SetFloat(FarPlanets, 0f);
             Vfx = new GameObject("Vfx").AddComponent<VfxService>();
             Vfx.Init(assets.font);
             Arena = new GameObject("Arena").AddComponent<Arena>();
@@ -165,6 +184,35 @@ namespace PlanetDefender
         }
 
         // Portrait keeps ~7.6 units across; landscape keeps the full height. Planet sits a little below centre.
+        // The far planets would sit behind menu text and buttons, so they only show during a run.
+        void ShowFarPlanets(bool on, float duration)
+        {
+            if (backdrop == null) return;
+            farTween?.Kill();
+            farTween = DOTween.To(() => backdrop.GetFloat(FarPlanets), v => backdrop.SetFloat(FarPlanets, v), on ? 1f : 0f, duration).SetUpdate(true);
+        }
+
+        // Fades the nebula to the sector's palette. Sectors past the list cycle through its later entries.
+        void SetBackdrop(int sector, float duration)
+        {
+            if (backdrop == null) return;
+            int i = sector < SectorPalettes.Length ? sector : 1 + (sector - 1) % (SectorPalettes.Length - 1);
+            var to = SectorPalettes[Mathf.Max(0, i)];
+            backdropTween?.Kill();
+            if (duration <= 0f)
+            {
+                backdrop.SetColor(NebulaA, to[0]); backdrop.SetColor(NebulaB, to[1]); backdrop.SetColor(NebulaC, to[2]);
+                return;
+            }
+            Color a = backdrop.GetColor(NebulaA), b = backdrop.GetColor(NebulaB), c = backdrop.GetColor(NebulaC);
+            backdropTween = DOVirtual.Float(0f, 1f, duration, k =>
+            {
+                backdrop.SetColor(NebulaA, Color.Lerp(a, to[0], k));
+                backdrop.SetColor(NebulaB, Color.Lerp(b, to[1], k));
+                backdrop.SetColor(NebulaC, Color.Lerp(c, to[2], k));
+            }).SetEase(Ease.InOutSine).SetUpdate(true);
+        }
+
         void FrameCamera(bool force)
         {
             float aspect = mainCamera.aspect;
@@ -185,7 +233,9 @@ namespace PlanetDefender
             Juice.ResetEffects();
             Arena.EndRun();
             Arena.ClearField();
-            Arena.ShowPlanet(Config.Planet(SaveService.Data.selectedPlanet), false);
+            Arena.ShowPlanet(Config.Planet(SaveService.Data.selectedPlanet), true, idle: true);
+            SetBackdrop(0, 1f);
+            ShowFarPlanets(false, 0.4f);
             MovePlanet(MenuPose, MenuScale, 0.6f);
             UI.HideAll();
             UI.Menu.Show();
@@ -328,6 +378,8 @@ namespace PlanetDefender
             Juice.ResetEffects();
             UI.HideAll();
             Arena.BeginRun(run);
+            SetBackdrop(run.sectorsPassed, 0.6f);
+            ShowFarPlanets(true, 1.2f);
             // The planet drops from its menu pose into play position with a small overshoot.
             MovePlanet((Vector3)Arena.PlanetCenter, 1f, 0f);
             Arena.Planet.transform.localScale = Vector3.one * 1.35f;
@@ -389,6 +441,7 @@ namespace PlanetDefender
                 string threat = Config.ThreatAt(index);
                 string body = "+" + UIKit.Num(bonus) + (threat != null ? "  ·  " + Loc.T("threat_" + threat) : "");
                 UI.Hud.Announce(Loc.F("sector_title", index + 2), body, Palette.Plasma);
+                SetBackdrop(index + 1, 2.5f);
                 UI.Hud.PunchGold();
                 AudioService.Instance?.Play(Sfx.Unlock, 0.7f);
                 Juice.BloomPulse(0.7f, 0.5f);
@@ -409,9 +462,10 @@ namespace PlanetDefender
 
         void OnMissionCompleted(ActiveMission mission)
         {
-            UI.Hud.Announce(Loc.T("mission_done"), $"{mission.Title}  +{UIKit.Num(mission.reward)}", Palette.Gold);
+            UI.Hud.Announce(Loc.T("mission_done"), $"{mission.Title}  +{UIKit.Num(mission.reward)}", Palette.Gold, fromBottom: true);
             UI.Hud.PunchGold();
             AudioService.Instance?.Play(Sfx.Purchase, 0.8f);
+            HapticsService.Play(Haptic.Medium);
         }
 
         void StartCountdown(Action then)
@@ -449,6 +503,7 @@ namespace PlanetDefender
             TimeController.Freeze(0.22f);
             AudioService.Instance?.Duck(true);
             AudioService.Instance?.Play(Sfx.LevelUp);
+            HapticsService.Play(Haptic.Success);
             Vfx.Play(assets.levelUpBurst, (Vector3)Arena.PlanetCenter, 1.2f, Palette.Xp);
             Juice.BloomPulse(1.4f, 0.7f);
             Juice.Kick(0.2f, 0.35f);
@@ -740,7 +795,9 @@ namespace PlanetDefender
         {
             PlaygamaBridgeAdapter.ExternalPauseChanged -= OnExternalPause;
             MissionService.Completed -= OnMissionCompleted;
-            if (UI != null) Loc.Changed -= UI.Rebuild;
+            // Unsubscribe even when the UI object is already destroyed (Unity's == null), or the static event keeps
+            // calling it in the next editor play session.
+            if (!ReferenceEquals(UI, null)) Loc.Changed -= UI.Rebuild;
             TimeController.ResetAll();
             DOTween.KillAll();
         }

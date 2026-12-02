@@ -13,7 +13,7 @@ namespace PlanetDefender
         public Material planet, planetRing, atmosphereGlow, meteor, gold, bolt, glow, shield, laser, starfield, reticle;
 
         [Header("Sprites")]
-        public Sprite quad, softCircle, ring, star4, spark, bolt2D, turret, crosshair;
+        public Sprite quad, softCircle, ring, star4, spark, bolt2D, satBody, satBarrel, crosshair;
 
         [Header("UI sprites")]
         public Sprite panel, panelOutline, pill, pillOutline, bar, heart, heartEmpty, coin, pause, gear, lockIcon, arrowLeft, arrowRight,
@@ -26,11 +26,12 @@ namespace PlanetDefender
 
         [Header("VFX prefabs")]
         public ParticleSystem explosionSmall, explosionBig, hitSpark, goldPickup, goldShatter, planetHit, shockwave, muzzle,
-            freezePulse, shieldBreak, levelUpBurst, meteorTrail, goldSparkle, debris;
+            freezePulse, shieldBreak, levelUpBurst, meteorTrail, goldSparkle, debris, planetBurn;
 
         [Header("Audio / Text / Post")]
         public AudioLibrary audio;
         public TMP_FontAsset font;
+        public TMP_FontAsset titleFont;   // Orbitron Bold (OFL), for titles and large numbers; Latin only
         public VolumeProfile volumeProfile;
 
         static GameAssets cached;

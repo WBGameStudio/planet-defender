@@ -8,7 +8,7 @@ using Playgama;
 
 namespace PlanetDefender
 {
-    [Serializable] public sealed class SaveSettings { public bool musicMuted; public bool sfxMuted; public string language = ""; }
+    [Serializable] public sealed class SaveSettings { public bool musicMuted; public bool sfxMuted; public string language = ""; public bool hapticsOff; }
     [Serializable] public sealed class UpgradeLevel { public string id; public int level; }
     [Serializable] public sealed class MissionState { public string id; public int progress; }
 

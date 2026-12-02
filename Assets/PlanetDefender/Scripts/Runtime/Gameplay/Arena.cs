@@ -86,9 +86,12 @@ namespace PlanetDefender
             Shader.SetGlobalFloat(FreezeId, 0);
         }
 
-        public void ShowPlanet(PlanetConfig planet, bool turret)
+        // idle: outside a run the satellite circles the planet on its own, with no upgrades fitted.
+        public void ShowPlanet(PlanetConfig planet, bool turret, bool idle = false)
         {
             Planet.Setup(planet, assets.planetMaps[config.PlanetIndex(planet.id)], config.player.planetRadius, turret);
+            Planet.Idle = idle;
+            if (idle || Run == null) Planet.SetLoadout(0, 0, 0, 0);
             Planet.UpdateLod(juice.Camera);
         }
 
@@ -109,6 +112,7 @@ namespace PlanetDefender
         public void RecomputeStats()
         {
             Stats = PlayerStats.Compute(config, Run);
+            Planet.SetLoadout(Run.Level("double_shot"), Run.Level("rapid_fire"), Run.Level("laser_beam"), Run.Level("damage_boost"));
             SyncDrones();
         }
 
@@ -149,6 +153,8 @@ namespace PlanetDefender
         {
             if (juice != null && juice.Camera != null) Planet.UpdateLod(juice.Camera);
             ReadInput();
+            Planet.SetWeaponState(Firing, LaserReady, laserLeft > 0);
+            Planet.SetDamage(Run != null && Run.maxHp > 0 ? 1f - Run.hp / (float)Run.maxHp : 0f);
             UpdateIntroMarker();
         }
 
@@ -161,7 +167,7 @@ namespace PlanetDefender
             bool canAim = InputEnabled && Run != null && !TimeController.Frozen;
             reticle.gameObject.SetActive(false);
             if (!canAim) { ignoredTouch = -1; return; }
-            if (DebugAim.HasValue && Application.isBatchMode) { Aim = DebugAim.Value.normalized; Planet.Aim(Aim); Firing = true; return; }
+            if (DebugAim.HasValue && (Application.isBatchMode || Application.isEditor)) { Aim = DebugAim.Value.normalized; Planet.Aim(Aim); Firing = true; return; }
             var cam = juice.Camera;
             Vector2 screen;
             bool down = false, touch = false;
@@ -316,18 +322,29 @@ namespace PlanetDefender
             }
             ShotsFired++;
             Planet.Recoil();
-            vfx.Play(assets.muzzle, muzzle, 1f, null, Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg);
+            // The flash sits on the barrel tip(s), not on the rule origin under the satellite.
+            Vector2 tip = Planet.MuzzleTip(Aim), tipSide = new Vector2(-Aim.y, Aim.x) * Planet.BarrelSpacing;
+            float flashAngle = Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg;
+            if (Stats.shots <= 1) vfx.Play(assets.muzzle, tip, 1f, null, flashAngle);
+            else
+            {
+                vfx.Play(assets.muzzle, tip + tipSide, 0.8f, null, flashAngle);
+                vfx.Play(assets.muzzle, tip - tipSide, 0.8f, null, flashAngle);
+            }
             AudioService.Instance?.Play(Sfx.Shot, 0.32f);
         }
 
         void TickBolts(float dt, Rect view)
         {
             Rect bounds = new Rect(view.xMin - 1.5f, view.yMin - 1.5f, view.width + 3f, view.height + 3f);
+            float revealSq = Sq(Planet.SatelliteDistance);
             for (int i = bolts.Count - 1; i >= 0; i--)
             {
                 var b = bolts[i];
                 b.position += b.velocity * dt;
                 b.transform.position = b.position;
+                // Blaster shots start under the satellite; they show once they are far enough out to be behind it.
+                if (!b.renderer.enabled && (b.position - PlanetCenter).sqrMagnitude >= revealSq) b.renderer.enabled = b.tail.enabled = true;
                 if (!bounds.Contains(b.position)) { ReleaseBolt(b); continue; }
                 bool consumed = false;
                 for (int j = meteors.Count - 1; j >= 0 && !consumed; j--)
@@ -386,7 +403,8 @@ namespace PlanetDefender
                 laserLeft -= dt;
                 Vector2 start = Planet.Muzzle(Aim);
                 const float length = 30f;
-                laser.transform.position = start + Aim * (length * 0.5f);
+                // Drawn from the barrel tip; the damage line still starts at the rule origin.
+                laser.transform.position = Planet.MuzzleTip(Aim) + Aim * (length * 0.5f);
                 laser.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg);
                 float fade = Mathf.Clamp01(laserLeft / 0.15f);
                 laser.transform.localScale = new Vector3(length, config.laserWidth * 2.2f * fade, 1);
@@ -453,6 +471,7 @@ namespace PlanetDefender
             vfx.Text(m.position, "+" + points, Run.Combo > 1.01f ? Palette.Plasma : Palette.Text, big ? 5.4f : 4.2f);
             if (Run.Combo > comboBefore + 0.01f) ComboStep?.Invoke(Run.Combo);
             AudioService.Instance?.Play(big ? Sfx.BigExplosion : Sfx.Explosion, big ? 0.9f : 0.55f);
+            HapticsService.Play(big ? Haptic.Heavy : cfg.id == "armored" ? Haptic.Medium : Haptic.Light);
             if (big) { TimeController.HitStop(0.07f); juice.Shake(0.28f, 0.35f); juice.Kick(0.3f); juice.Chroma(0.5f, 0.3f); }
             else if (cfg.id == "armored") { TimeController.HitStop(0.035f); juice.Shake(0.12f, 0.2f); }
             else juice.Shake(0.05f, 0.12f, 14);
@@ -502,6 +521,7 @@ namespace PlanetDefender
                 vfx.Play(assets.shieldBreak, PlanetCenter, Planet.Radius, Palette.Gold);
                 vfx.Text(contact, Loc.T("shield_block"), Palette.Gold, 4f);
                 AudioService.Instance?.Play(Sfx.ShieldBlock);
+                HapticsService.Play(Haptic.Medium);
                 juice.Shake(0.15f, 0.25f);
                 return;
             }
@@ -520,6 +540,7 @@ namespace PlanetDefender
             Planet.Hit(Palette.Danger.Hdr(1.5f));  // material colour: HDR is kept
             vfx.Play(assets.planetHit, contact, 1f, null, Mathf.Atan2(contact.y - PlanetCenter.y, contact.x - PlanetCenter.x) * Mathf.Rad2Deg);
             AudioService.Instance?.Play(Sfx.PlanetHit);
+            HapticsService.Play(Haptic.Heavy);
             juice.Shake(0.38f, 0.4f);
             juice.DamageFlash();
             TimeController.HitStop(0.06f);
@@ -581,16 +602,32 @@ namespace PlanetDefender
             }
         }
 
+        static readonly ParticleSystem.MinMaxGradient FireTrailFade = TrailFade(new Color(1f, 0.9f, 0.55f), new Color(0.8f, 0.12f, 0.04f));
+        static readonly ParticleSystem.MinMaxGradient IcyTrailFade = TrailFade(Color.white, new Color(0.25f, 0.55f, 1f));
+        static ParticleSystem.MinMaxGradient TrailFade(Color a, Color b)
+        {
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(a, 0), new GradientColorKey(b, 1) },
+                new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0, 1) });
+            return new ParticleSystem.MinMaxGradient(g);
+        }
+
         void ConfigureTrail(Meteor m)
         {
             var t = m.trail;
             t.transform.localScale = Vector3.one * (m.radius / 0.48f);
             var main = t.main;
-            bool fast = m.config.id == "fast", armored = m.config.id == "armored";
-            main.startLifetime = fast ? 0.55f : 0.38f;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                (fast ? new Color(1f, 0.85f, 0.45f) : armored ? new Color(1f, 0.55f, 0.3f) : new Color(1f, 0.62f, 0.25f)),
-                new Color(1f, 0.25f, 0.08f));
+            bool fast = m.config.id == "fast", armored = m.config.id == "armored", splitter = m.config.id == "splitter";
+            main.startLifetime = fast ? 0.75f : 0.38f;
+            // Fast = icy comet tail, armored = dull iron sparks, splitter = magma, the rest burn orange.
+            main.startColor = fast
+                ? new ParticleSystem.MinMaxGradient(new Color(0.85f, 0.97f, 1f), new Color(0.3f, 0.7f, 1f))
+                : armored ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.3f), new Color(0.55f, 0.35f, 0.3f))
+                : splitter ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.75f, 0.3f), new Color(1f, 0.18f, 0.05f))
+                : new ParticleSystem.MinMaxGradient(new Color(1f, 0.62f, 0.25f), new Color(1f, 0.25f, 0.08f));
+            // The prefab fades hot-to-ember over life; an icy tail needs a cold fade instead.
+            var col = t.colorOverLifetime;
+            col.color = fast ? IcyTrailFade : FireTrailFade;
             t.Clear();
             t.Play();
         }
@@ -688,15 +725,41 @@ namespace PlanetDefender
             b.alive = true;
             b.transform.position = position;
             b.transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - 90f);
-            b.transform.localScale = meteorOnly ? new Vector3(1.0f, 0.55f, 1) : new Vector3(1.3f, 0.85f, 1);
-            b.renderer.color = meteorOnly ? Palette.Xp : Palette.PlasmaSoft;
+            if (meteorOnly)
+            {
+                b.transform.localScale = new Vector3(1.0f, 0.55f, 1);
+                b.renderer.color = Palette.Xp;
+                b.tail.color = Palette.Xp.WithAlpha(0.3f);
+                b.tail.transform.localScale = new Vector3(0.7f, 0.9f, 1);
+                b.tail.transform.localPosition = new Vector3(0, -0.7f, 0);
+            }
+            else ApplyBoltLook(b, pierce);
+            b.renderer.enabled = b.tail.enabled = meteorOnly;   // drone shots start in the open
             bolts.Add(b);
+        }
+
+        // The blaster's shot shows what it carries: damage boosts make it thicker and white-hot, piercing makes it
+        // longer, narrower and violet. The tail behind it is the same streak, fainter and longer.
+        static readonly Color PierceTint = Palette.Hex(0xB98CFF);
+        void ApplyBoltLook(Bolt b, int pierce)
+        {
+            int dmg = Run != null ? Run.Level("damage_boost") : 0;
+            float width = 1.3f * (1f + 0.16f * dmg) * (pierce > 0 ? 0.82f : 1f);
+            float length = 0.85f * (1f + 0.28f * pierce);
+            b.transform.localScale = new Vector3(width, length, 1);
+            Color c = Color.Lerp(Palette.PlasmaSoft, Color.white, dmg / 3f * 0.55f);
+            if (pierce > 0) c = Color.Lerp(c, PierceTint, 0.55f + 0.15f * pierce);
+            b.renderer.color = c;
+            b.tail.color = c.WithAlpha(0.26f + 0.05f * dmg);
+            b.tail.transform.localScale = new Vector3(0.62f, 1.15f + 0.2f * pierce, 1);
+            b.tail.transform.localPosition = new Vector3(0, -(0.8f + 0.12f * pierce), 0);
         }
 
         Bolt CreateBolt()
         {
             var sr = MakeSprite(boltRoot, "Bolt", assets.bolt2D, assets.bolt, 15);
-            return new Bolt { transform = sr.transform, renderer = sr };
+            var tail = MakeSprite(sr.transform, "Tail", assets.bolt2D, assets.bolt, 14);
+            return new Bolt { transform = sr.transform, renderer = sr, tail = tail };
         }
 
         void ReleaseBolt(Bolt b)

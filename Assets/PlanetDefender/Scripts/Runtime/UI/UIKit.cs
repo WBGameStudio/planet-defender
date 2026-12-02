@@ -57,16 +57,20 @@ namespace PlanetDefender
         {
             var rt = Rect(parent, name);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.font = Assets.font;
+            bool display = bold && size >= DisplayMinSize && UseDisplayFont;
+            t.font = display ? Assets.titleFont : Assets.font;
             t.text = text;
             t.fontSize = size;
             t.color = color;
             t.alignment = align;
-            t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
-            t.characterSpacing = spacing;
+            t.fontStyle = bold && !display ? FontStyles.Bold : FontStyles.Normal;   // the display font is a bold cut already
+            // Orbitron is about a quarter wider than Liberation Sans: less tracking, and it shrinks to fit its box
+            // rather than overflow (callers size boxes for the old font).
+            t.characterSpacing = display ? spacing * 0.35f : spacing;
             t.raycastTarget = false;
-            t.textWrappingMode = TextWrappingModes.Normal;
+            t.textWrappingMode = display ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
+            if (display) { t.enableAutoSizing = true; t.fontSizeMax = size; t.fontSizeMin = size * 0.6f; }
             return t;
         }
 
@@ -191,11 +195,33 @@ namespace PlanetDefender
         }
 
         // One shared outlined variant of the font material (dark rim keeps popups readable over bright FX).
-        static Material outlined;
+        static readonly System.Collections.Generic.Dictionary<TMP_FontAsset, Material> outlinedByFont = new System.Collections.Generic.Dictionary<TMP_FontAsset, Material>();
+        // Bold text at this size and up is a title or a big number and uses the display font.
+        const float DisplayMinSize = 20f;
+
+        // Orbitron covers Latin only. A language whose capitals it cannot draw keeps Liberation Sans for every title,
+        // so one word never mixes two typefaces. Checked once per language (the UI is rebuilt on a language change).
+        static string checkedLanguage;
+        static bool displayOk;
+        static bool UseDisplayFont
+        {
+            get
+            {
+                if (Assets == null || Assets.titleFont == null) return false;
+                if (checkedLanguage != Loc.Language)
+                {
+                    checkedLanguage = Loc.Language;
+                    displayOk = Assets.titleFont.HasCharacters(Loc.TitleLetters, out _, false, true);
+                }
+                return displayOk;
+            }
+        }
+
         public static Material OutlinedFont(TMP_FontAsset font)
         {
-            if (outlined != null) return outlined;
+            if (outlinedByFont.TryGetValue(font, out var outlined) && outlined != null) return outlined;
             outlined = new Material(font.material) { name = font.material.name + " (Outline)" };
+            outlinedByFont[font] = outlined;
             outlined.EnableKeyword("OUTLINE_ON");
             outlined.SetFloat("_OutlineWidth", 0.22f);
             outlined.SetColor("_OutlineColor", new Color32(6, 10, 24, 255));

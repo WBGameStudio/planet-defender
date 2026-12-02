@@ -34,6 +34,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AtmoStrength: 1.1
+    - _Damage: 0
     - _Flash: 0
     - _Lod: 0
     - _Spin: 0.02

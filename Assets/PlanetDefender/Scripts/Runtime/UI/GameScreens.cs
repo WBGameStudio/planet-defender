@@ -19,7 +19,7 @@ namespace PlanetDefender
         readonly TextMeshProUGUI sectorLine, missionLine, bannerTitle, bannerBody;
         readonly RectTransform banner;
         readonly CanvasGroup bannerGroup;
-        readonly Queue<(string title, string body, Color color)> banners = new Queue<(string, string, Color)>();
+        readonly Queue<(string title, string body, Color color, bool fromBottom)> banners = new Queue<(string, string, Color, bool)>();
         bool bannerBusy;
         float nextGoalRefresh;
         int shownScore, shownGold, shownHp = -1, shownLevel;
@@ -108,7 +108,7 @@ namespace PlanetDefender
             pointer.sizeDelta = new Vector2(200, 30);
             pointerText = UIKit.Text(pointer, "Text", Loc.T("hint_gold"), 13, Palette.Gold, TextAlignmentOptions.Center, true, 2);
             pointerText.rectTransform.Stretch();
-            pointerText.fontSharedMaterial = UIKit.OutlinedFont(UIKit.Assets.font);
+            pointerText.fontSharedMaterial = UIKit.OutlinedFont(pointerText.font);
             pointer.gameObject.SetActive(false);
 
             banner = UIKit.Rect(column, "Banner");
@@ -117,19 +117,20 @@ namespace PlanetDefender
             bannerGroup.blocksRaycasts = false; bannerGroup.interactable = false;
             bannerTitle = UIKit.Text(banner, "Title", "", 22, Palette.Plasma, TextAlignmentOptions.Center, true, 3);
             bannerTitle.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(370, 30));
-            bannerTitle.fontSharedMaterial = UIKit.OutlinedFont(UIKit.Assets.font);
+            bannerTitle.fontSharedMaterial = UIKit.OutlinedFont(bannerTitle.font);
             bannerTitle.enableAutoSizing = true; bannerTitle.fontSizeMin = 14; bannerTitle.fontSizeMax = 22; bannerTitle.textWrappingMode = TextWrappingModes.NoWrap;
             bannerBody = UIKit.Text(banner, "Body", "", 14, Palette.Gold, TextAlignmentOptions.Center, true, 1);
             bannerBody.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(370, 22));
-            bannerBody.fontSharedMaterial = UIKit.OutlinedFont(UIKit.Assets.font);
+            bannerBody.fontSharedMaterial = UIKit.OutlinedFont(bannerBody.font);
             bannerBody.enableAutoSizing = true; bannerBody.fontSizeMin = 10; bannerBody.fontSizeMax = 14; bannerBody.textWrappingMode = TextWrappingModes.NoWrap;
             banner.gameObject.SetActive(false);
         }
 
         // Short goal announcements, one at a time, so a sector and a mission landing together both get read.
-        public void Announce(string title, string body, Color color)
+        // fromBottom: the card rises from the bottom edge (missions), away from the top HUD and the meteors coming in.
+        public void Announce(string title, string body, Color color, bool fromBottom = false)
         {
-            banners.Enqueue((title, body, color));
+            banners.Enqueue((title, body, color, fromBottom));
             if (!bannerBusy) NextBanner();
         }
 
@@ -142,11 +143,28 @@ namespace PlanetDefender
             bannerBody.text = item.body;
             banner.gameObject.SetActive(true);
             bannerGroup.alpha = 0;
+            float hold = banners.Count > 0 ? 1.1f : 1.6f;
+            if (item.fromBottom)
+            {
+                // Rests just above the tutorial hint when one is showing.
+                float rest = hint.gameObject.activeSelf ? 128f : 96f;
+                banner.Place(new Vector2(0.5f, 0), new Vector2(0, -90f), new Vector2(370, 58));
+                banner.localScale = Vector3.one;
+                DOTween.Sequence().SetUpdate(true).SetTarget(bannerGroup)
+                    .Append(bannerGroup.DOFade(1f, 0.15f))
+                    .Join(banner.DOAnchorPosY(rest, 0.45f).SetEase(Ease.OutBack, 1.4f))
+                    .AppendInterval(hold)
+                    .Append(banner.DOAnchorPosY(-90f, 0.3f).SetEase(Ease.InCubic))
+                    .Join(bannerGroup.DOFade(0f, 0.3f))
+                    .OnComplete(NextBanner);
+                return;
+            }
+            banner.Place(new Vector2(0.5f, 1), new Vector2(0, -172), new Vector2(370, 58));
             banner.localScale = Vector3.one * 0.8f;
             DOTween.Sequence().SetUpdate(true).SetTarget(bannerGroup)
                 .Append(bannerGroup.DOFade(1f, 0.15f))
                 .Join(banner.DOScale(1f, 0.3f).SetEase(Ease.OutBack, 2f))
-                .AppendInterval(banners.Count > 0 ? 1.1f : 1.6f)
+                .AppendInterval(hold)
                 .Append(bannerGroup.DOFade(0f, 0.2f))
                 .OnComplete(NextBanner);
         }

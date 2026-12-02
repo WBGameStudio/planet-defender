@@ -5,7 +5,7 @@ namespace PlanetDefender
     public sealed class Bolt
     {
         public Transform transform;
-        public SpriteRenderer renderer;
+        public SpriteRenderer renderer, tail;
         public Vector2 position, velocity;
         public float damage, radius;
         public int pierceLeft;

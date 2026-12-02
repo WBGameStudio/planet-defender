@@ -27,7 +27,7 @@ Shader "PD/Gold"
 
             half4 frag(PDVaryings i) : SV_Target
             {
-                float seed = i.color.r * 31.7;
+                float seed = PDData(i.color.rgb).r * 31.7;
                 float2 p = (i.uv - 0.5) * 2.0;
                 float a = atan2(p.y, p.x);
                 float r = length(p);

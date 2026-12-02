@@ -104,7 +104,7 @@ namespace PlanetDefender.EditorTools
             Save(Paint(128, 128, p => Star(p, 4, 62, 16)), G("star4"));
             Save(Paint(32, 128, p => Segment(p, new Vector2(0, -50), new Vector2(0, 50), 14), 6f), G("bolt"));
             Save(Paint(64, 32, p => Segment(p, new Vector2(-24, 0), new Vector2(24, 0), 10), 6f), G("spark"));
-            Save(Paint(64, 64, p => Union(Box(p, new Vector2(0, 8), new Vector2(9, 20), 6), Circle(p, new Vector2(0, -14), 15))), G("turret"));
+            PaintWeaponArt();
             Save(Paint(128, 128, p => Union(Ring(p, Vector2.zero, 40, 6),
                 Box(p, new Vector2(0, 54), new Vector2(3, 10), 3), Box(p, new Vector2(0, -54), new Vector2(3, 10), 3),
                 Box(p, new Vector2(54, 0), new Vector2(10, 3), 3), Box(p, new Vector2(-54, 0), new Vector2(10, 3), 3), Circle(p, Vector2.zero, 4))), G("crosshair"));
@@ -147,7 +147,8 @@ namespace PlanetDefender.EditorTools
             BuildFlags();
             BuildUranusMap();
             AssetDatabase.Refresh();
-            foreach (var name in new[] { "quad", "soft_circle", "ring", "star4", "bolt", "spark", "turret", "crosshair", "chip", "heart", "heart_empty", "coin", "pause", "gear", "lock",
+            ImportWeaponArt();
+            foreach (var name in new[] { "quad", "soft_circle", "ring", "star4", "bolt", "spark", "crosshair", "chip", "heart", "heart_empty", "coin", "pause", "gear", "lock",
                          "arrow_left", "arrow_right", "music", "sound", "trophy", "play", "shield_icon",
                          "up_rapid_fire", "up_double_shot", "up_piercing", "up_damage_boost", "up_explosion", "up_freeze_pulse", "up_orbital_drone", "up_laser_beam" })
                 Import(G(name), true, default, WorldPpu(name));
@@ -176,8 +177,114 @@ namespace PlanetDefender.EditorTools
         static int WorldPpu(string name) => name switch
         {
             "quad" => 4, "soft_circle" => 128, "ring" => 256, "star4" => 128, "bolt" => 128, "spark" => 64,
-            "turret" => 64, "crosshair" => 128, "chip" => 96, _ => 100
+            "crosshair" => 128, "chip" => 96, _ => 100
         };
+
+        // ------------------------------------------------------------------ title font
+
+        const string TitleFontSource = Root + "/Fonts/Orbitron/Orbitron-Bold.ttf";
+        const string TitleFontAsset = Root + "/Fonts/Orbitron/Orbitron SDF.asset";
+
+        // Orbitron Bold (SIL OFL 1.1, Fonts/Orbitron/OFL.txt; the static font from theleagueof/orbitron, whose contours
+        // do not overlap — the variable font's overlaps erase crossbars in the SDF) as a dynamic SDF font asset with
+        // the Latin title glyphs baked in. Liberation Sans is its fallback for anything else.
+        static TMP_FontAsset BuildTitleFontAsset(TMP_FontAsset fallback)
+        {
+            var source = AssetDatabase.LoadAssetAtPath<Font>(TitleFontSource);
+            if (source == null) { Debug.LogWarning("Title font source missing: " + TitleFontSource); return null; }
+            AssetDatabase.DeleteAsset(TitleFontAsset);
+            var fa = TMP_FontAsset.CreateFontAsset(source, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024,
+                AtlasPopulationMode.Dynamic, true);
+            fa.name = "Orbitron SDF";
+            AssetDatabase.CreateAsset(fa, TitleFontAsset);
+            fa.atlasTextures[0].name = "Orbitron SDF Atlas";
+            AssetDatabase.AddObjectToAsset(fa.atlasTextures[0], fa);
+            fa.material.name = "Orbitron SDF Material";
+            AssetDatabase.AddObjectToAsset(fa.material, fa);
+            fa.TryAddCharacters(" !\"#%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz·×ÁÉÍÓÚÑÜáéíóúñüÇÖçö", out _);
+            if (fallback != null) fa.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+            fa.boldSpacing = 2f;   // titles set no synthetic bold on it, but keep it narrow if one ever does
+            EditorUtility.SetDirty(fa);
+            AssetDatabase.SaveAssets();
+            return fa;
+        }
+
+        [MenuItem("Planet Defender/Rebuild Title Font")]
+        public static void BuildTitleFont()
+        {
+            var assets = AssetDatabase.LoadAssetAtPath<GameAssets>(Root + "/Resources/GameAssets.asset");
+            var fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+            var fa = BuildTitleFontAsset(fallback);
+            if (assets == null || fa == null) return;
+            assets.titleFont = fa;
+            EditorUtility.SetDirty(assets);
+            AssetDatabase.SaveAssets();
+        }
+
+        // ------------------------------------------------------------------ weapon art
+
+        // The defence satellite, painted in full colour at 256 px per world unit: +y is the firing direction.
+        // Body = hull, collar and the two solar wings; the barrel is its own sprite so it can recoil, heat up
+        // and double for the double-shot upgrade. The glowing core and the laser lens reuse soft_circle and ring.
+        const int WeaponPpu = 256;
+
+        static void PaintWeaponArt()
+        {
+            Color outline = C(0x0A1026), hullLight = C(0xDCE6FF), hullMid = C(0xA4B4DE), hullDark = C(0x66769F),
+                panel = C(0x1C44A8), panelLine = C(0x4D8CF0), panelEdge = C(0x7FD4FF), socket = C(0x0E3A52);
+            static Color C(int rgb) => Palette.Hex(rgb);
+            // Mirrors the right half onto the left, so each wing is described once.
+            static Vector2 M(Vector2 p) => new Vector2(Mathf.Abs(p.x), p.y);
+            SdfPainter.Sdf hull = p => Box(p, new Vector2(0, -6), new Vector2(40, 42), 15);
+            Save(PaintLayers(256, 256, 0,
+                (p => Union(
+                    Box(M(p), new Vector2(96, 0), new Vector2(30, 40), 6), Box(M(p), new Vector2(52, 0), new Vector2(24, 8), 2),
+                    Box(p, new Vector2(0, -6), new Vector2(44, 46), 18),
+                    Polygon(p, new Vector2(-28, 34), new Vector2(28, 34), new Vector2(21, 71), new Vector2(-21, 71)),
+                    Box(p, new Vector2(0, -56), new Vector2(20, 9), 4)), outline),
+                (p => Box(M(p), new Vector2(52, 0), new Vector2(22, 5), 2), hullDark),
+                (p => Box(M(p), new Vector2(96, 0), new Vector2(26, 36), 4), panel),
+                (p => Union(Box(M(p), new Vector2(96, 12), new Vector2(26, 1.5f)), Box(M(p), new Vector2(96, -12), new Vector2(26, 1.5f)),
+                    Box(M(p), new Vector2(96, 0), new Vector2(1.5f, 36))), panelLine),
+                (p => Box(M(p), new Vector2(96, 32), new Vector2(22, 1.5f), 1), panelEdge),
+                (p => Box(p, new Vector2(0, -56), new Vector2(16, 6), 3), hullDark),
+                (p => Polygon(p, new Vector2(-24, 34), new Vector2(24, 34), new Vector2(17, 67), new Vector2(-17, 67)), hullMid),
+                (p => Box(p, new Vector2(0, 64), new Vector2(18, 3.5f), 2), hullDark),
+                (hull, hullLight),
+                (p => Mathf.Max(hull(p), Box(p, new Vector2(0, -42), new Vector2(60, 13))), hullMid),
+                (p => Mathf.Max(hull(p), Box(p, new Vector2(0, 24), new Vector2(60, 1.8f))), hullMid),
+                (p => Circle(p, new Vector2(0, -6), 22), outline),
+                (p => Circle(p, new Vector2(0, -6), 17), socket)), G("sat_body"));
+
+            Save(PaintLayers(64, 112, 0,
+                (p => Union(Box(p, new Vector2(0, -6), new Vector2(13, 50), 5), Box(p, new Vector2(0, 42), new Vector2(18, 13), 5)), outline),
+                (p => Box(p, new Vector2(0, -6), new Vector2(10, 47), 3), hullMid),
+                (p => Box(p, new Vector2(-4.5f, -8), new Vector2(2, 42), 1), hullLight),
+                (p => Box(p, new Vector2(3.5f, -12), new Vector2(2.5f, 34), 2), Palette.Plasma),
+                (p => Box(p, new Vector2(0, 42), new Vector2(15, 10), 3), hullLight),
+                (p => Box(p, new Vector2(0, 42), new Vector2(15, 1.8f)), hullDark)), G("sat_barrel"));
+        }
+
+        static void ImportWeaponArt()
+        {
+            Import(G("sat_body"), true, default, WeaponPpu);
+            Import(G("sat_barrel"), true, default, WeaponPpu);
+        }
+
+        // Repaints only the satellite and rewires it into GameAssets, for quick art passes without a full build.
+        [MenuItem("Planet Defender/Rebuild Weapon Art")]
+        public static void BuildWeaponArt()
+        {
+            Directory.CreateDirectory(Gen);
+            PaintWeaponArt();
+            AssetDatabase.Refresh();
+            ImportWeaponArt();
+            var assets = AssetDatabase.LoadAssetAtPath<GameAssets>(Root + "/Resources/GameAssets.asset");
+            if (assets == null) return;
+            assets.satBody = S("sat_body"); assets.satBarrel = S("sat_barrel");
+            EditorUtility.SetDirty(assets);
+            AssetDatabase.SaveAssets();
+        }
 
         static Texture2D Fill(this Texture2D t)
         {
@@ -328,7 +435,7 @@ namespace PlanetDefender.EditorTools
         public sealed class VfxSet
         {
             public ParticleSystem explosionSmall, explosionBig, hitSpark, goldPickup, goldShatter, planetHit, shockwave, muzzle,
-                freezePulse, shieldBreak, levelUpBurst, meteorTrail, goldSparkle, debris;
+                freezePulse, shieldBreak, levelUpBurst, meteorTrail, goldSparkle, debris, planetBurn;
         }
 
         static ParticleSystem NewPS(string name, Transform parent, Material mat, bool stretch = false, int order = 20)
@@ -446,9 +553,59 @@ namespace PlanetDefender.EditorTools
             return SavePrefab(root, name);
         }
 
+        // A burning wound on a damaged planet: a looping emitter that sends fire, embers and smoke away from the
+        // surface along its local +x (PlanetView turns it to face out).
+        static ParticleSystem PlanetBurn(MaterialSet m)
+        {
+            static void Loop(ParticleSystem ps, float rate)
+            {
+                var main = ps.main; main.loop = true; main.duration = 1f; main.playOnAwake = false;
+                var em = ps.emission; em.rateOverTime = rate;
+            }
+            var root = NewPS("PlanetBurn", null, m.vfxSmoke, false, 6);
+            Loop(root, 10f);
+            var main = root.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 1.9f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 0.75f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.36f, 0.6f); main.startColor = new Color(0.5f, 0.45f, 0.42f, 0.6f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+            Cone(root, 22, 0.08f);
+            // Lighter than explosion smoke: it has to read against the dark sky, not against fire.
+            ColorLife(root, new Color(0.62f, 0.55f, 0.5f), new Color(0.22f, 0.22f, 0.26f), 0.75f); SizeLife(root, 0.5f, 1.8f);
+            Drag(root, 0.05f);
+
+            var fire = NewPS("Fire", root.transform, m.vfxGlow, false, 7);
+            Loop(fire, 14f);
+            main = fire.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.5f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.5f); main.startColor = Hot;
+            Cone(fire, 18, 0.07f);
+            ColorLife(fire, Hot, Fire, 0.8f); SizeLife(fire, 1f, 0.2f);
+
+            var embers = NewPS("Embers", root.transform, m.vfxSpark, true, 8);
+            Loop(embers, 7f);
+            main = embers.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.75f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.7f, 1.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.1f); main.startColor = new ParticleSystem.MinMaxGradient(Hot, Fire);
+            Cone(embers, 30, 0.06f);
+            ColorLife(embers, Hot, Ember); SizeLife(embers, 1f, 0f); Drag(embers, 0.1f);
+            return SavePrefab(root, "PlanetBurn");
+        }
+
+        [MenuItem("Planet Defender/Rebuild Planet Damage VFX")]
+        public static void BuildPlanetBurn()
+        {
+            var burn = PlanetBurn(BuildMaterials());
+            var assets = AssetDatabase.LoadAssetAtPath<GameAssets>(Root + "/Resources/GameAssets.asset");
+            if (assets == null) return;
+            assets.planetBurn = burn;
+            EditorUtility.SetDirty(assets);
+            AssetDatabase.SaveAssets();
+        }
+
         static VfxSet BuildVfx(MaterialSet m)
         {
             var set = new VfxSet();
+            set.planetBurn = PlanetBurn(m);
             set.explosionSmall = Explosion(m, "ExplosionSmall", 1f);
             set.explosionBig = Explosion(m, "ExplosionBig", 1.8f);
 
@@ -677,7 +834,7 @@ namespace PlanetDefender.EditorTools
             a.planet = m.planet; a.planetRing = m.ring; a.atmosphereGlow = m.glow; a.meteor = m.meteor; a.gold = m.gold; a.bolt = m.bolt;
             a.glow = m.glow; a.shield = m.shield; a.laser = m.laser; a.starfield = m.starfield; a.reticle = m.reticle;
             a.quad = S("quad"); a.softCircle = S("soft_circle"); a.ring = S("ring"); a.star4 = S("star4"); a.spark = S("spark");
-            a.bolt2D = S("bolt"); a.turret = S("turret"); a.crosshair = S("crosshair");
+            a.bolt2D = S("bolt"); a.satBody = S("sat_body"); a.satBarrel = S("sat_barrel"); a.crosshair = S("crosshair");
             a.panel = S("panel"); a.panelOutline = S("panel_outline"); a.pill = S("pill"); a.pillOutline = S("pill_outline"); a.bar = S("pill");
             a.heart = S("heart"); a.heartEmpty = S("heart_empty"); a.coin = S("coin"); a.pause = S("pause"); a.gear = S("gear"); a.lockIcon = S("lock");
             a.arrowLeft = S("arrow_left"); a.arrowRight = S("arrow_right"); a.musicIcon = S("music"); a.soundIcon = S("sound"); a.trophy = S("trophy");
@@ -701,8 +858,10 @@ namespace PlanetDefender.EditorTools
             a.explosionSmall = v.explosionSmall; a.explosionBig = v.explosionBig; a.hitSpark = v.hitSpark; a.goldPickup = v.goldPickup;
             a.goldShatter = v.goldShatter; a.planetHit = v.planetHit; a.shockwave = v.shockwave; a.muzzle = v.muzzle; a.freezePulse = v.freezePulse;
             a.shieldBreak = v.shieldBreak; a.levelUpBurst = v.levelUpBurst; a.meteorTrail = v.meteorTrail; a.goldSparkle = v.goldSparkle; a.debris = v.debris;
+            a.planetBurn = v.planetBurn;
             a.audio = audio;
             a.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+            a.titleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontAsset) ?? BuildTitleFontAsset(a.font);
             a.volumeProfile = profile;
             EditorUtility.SetDirty(a);
             AssetDatabase.SaveAssets();

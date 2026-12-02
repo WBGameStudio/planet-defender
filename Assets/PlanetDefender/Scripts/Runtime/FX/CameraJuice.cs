@@ -15,6 +15,7 @@ namespace PlanetDefender
         ChromaticAberration chroma;
         Bloom bloom;
         float baseVignette, baseBloom;
+        bool bloomWasActive = true;
         Color baseVignetteColor;
         float baseSize;
         Tween shake, zoom, vignetteTween, chromaTween, bloomTween;
@@ -27,7 +28,7 @@ namespace PlanetDefender
             {
                 profile.TryGet(out vignette); profile.TryGet(out chroma); profile.TryGet(out bloom);
                 if (vignette) { baseVignette = vignette.intensity.value; baseVignetteColor = vignette.color.value; }
-                if (bloom) baseBloom = bloom.intensity.value;
+                if (bloom) { baseBloom = bloom.intensity.value; bloomWasActive = bloom.active; }
                 if (chroma) chroma.intensity.value = 0;
             }
         }
@@ -89,6 +90,9 @@ namespace PlanetDefender
             bloomTween = DOTween.To(() => bloom.intensity.value, v => bloom.intensity.value = v, baseBloom, duration).SetUpdate(true);
         }
 
+        // The low graphics tier turns bloom off; OnDestroy puts the authored state back.
+        public void SetBloom(bool on) { if (bloom) bloom.active = on && bloomWasActive; }
+
         public void ResetEffects()
         {
             vignetteTween?.Kill(); chromaTween?.Kill(); bloomTween?.Kill();
@@ -97,6 +101,6 @@ namespace PlanetDefender
             if (bloom) bloom.intensity.value = baseBloom;
         }
 
-        void OnDestroy() => ResetEffects(); // the profile is an asset; leave it as authored
+        void OnDestroy() { ResetEffects(); if (bloom) bloom.active = bloomWasActive; } // the profile is an asset; leave it as authored
     }
 }

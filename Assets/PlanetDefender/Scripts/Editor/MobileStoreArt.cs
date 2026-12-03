@@ -293,6 +293,7 @@ namespace PlanetDefender.EditorTools
                 var run = game.Run;
                 run.level = 7; run.score = 14260; run.sessionGold = 186; run.kills = 6;   // few kills: no "mission complete" banner
                 JumpTo(game, run, 75f);
+                run.evacuated = run.RescueTarget * 0.38;   // the rescue line under the HUD shows real progress
                 run.xp = Mathf.RoundToInt(run.XpNeeded * 0.6f);
                 run.upgrades["double_shot"] = 2; run.upgrades["rapid_fire"] = 2; run.upgrades["piercing"] = 1;
                 a.RecomputeStats();
@@ -317,6 +318,7 @@ namespace PlanetDefender.EditorTools
                 a.ClearField();
                 JumpTo(game, run, 182f);
                 run.score = 26480;
+                run.evacuated = run.RescueTarget * 0.72;
                 a.QueueBoss(0);
                 while (a.Boss == null) { run.xp = 0; yield return 0.1; }
                 Vector2 bossAt = Arena.PlanetCenter + new Vector2(0.25f, 5.0f);

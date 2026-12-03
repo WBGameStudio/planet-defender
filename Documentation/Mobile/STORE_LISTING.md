@@ -32,7 +32,10 @@ translated.
 | 5 meteor types, combo up to x3 that breaks on a hit | `game_config.json` `meteors`, `combo.max 3`; `RunState.BreakCombo` |
 | Radio story, per-planet briefings, evacuation counter | `LocStory.cs`; `GameManager.Story.cs`; `story.evacPerSecond` |
 | Research lab: 6 branches × 5 levels | `game_config.json` `research` (6 entries, 5 values each) |
-| 36 achievements; gold rewards; satellite/bolt colours unlocked by achievement count | `game_config.json` `achievements` (36), `skins` (6 schemes); `SkinService`; `Arena.cs` bolt colour |
+| 38 achievements; gold rewards; satellite/bolt colours unlocked by achievement count | `game_config.json` `achievements` (38), `skins` (6 schemes); `SkinService`; `Arena.cs` bolt colour |
+| Reroll: a new hand of level-up cards, free once per run (then a rewarded ad once per level-up, then gold) | `game_config.json` `reroll`; `GameManager.Rewards.cs` `NextReroll` |
+| Core crystals: one of three run-long powers after every boss (fire rate, damage, pierce, slow, +1 life, shield, gold, XP) | `game_config.json` `crystals` (8); `GameManager.Rewards.cs` `RollCrystals`; `RunState.Compute` |
+| Planet rescue goal: reach the planet's evacuation target in one normal run to save it | `game_config.json` `planets[].rescue`, `rescue`; `GameManager.Rewards.cs` `TickRescue` |
 | 3 daily missions + all-done bonus | `dailyMissions.count 3`, `allDoneBonus` |
 | Daily challenge: same seed for everyone, one of 5 rules | `ChallengeService.Seed` (date-based); `Arena.cs` seeds `SpawnDirector` with it; `challenges.rules` |
 | Daily challenge leaderboard; daily/weekly/all-time ranking of best score | `SocialService.ReportDaily` / `ReportBest`; the time tabs are the platform leaderboard UI's own |
@@ -68,7 +71,7 @@ game: it is the weekly tab of the platform leaderboard UI, and the listing words
 | Title | Planet Defender: Meteor Storm | 29/30 |
 | Short description | Aim your satellite, blast meteors, evolve weapons and defend 8 real planets. | 76/80 |
 
-**Full description** (2902/4000 characters)
+**Full description** (3139/4000 characters)
 
 ```text
 A shattered comet is raining debris on the Solar System, and only your defense satellite stands between the falling rock and our cities. Keep the sky clear while the shuttles get everyone out.
@@ -85,6 +88,8 @@ Build your weapon
 • Every level-up stops time and deals three upgrade cards: Rapid Fire, Double Shot, Piercing, Damage Boost, Explosion, Freeze Pulse, Orbital Drone and Laser Beam
 • Max out the right pair to unlock 4 weapon evolutions: Storm Cannon, Trident Lance, Cryo Blast and Sentinel Grid
 • Watch the satellite change as you upgrade: a second barrel, a laser lens, a glowing-hot barrel, a bigger core
+• Not the cards you wanted? Deal a new hand, free once per run
+• After every boss, pick one of three core crystals: faster fire, more damage, an extra life, a shield and more, for the rest of the run
 • Pay with the gold you let through, or keep it: unspent gold goes to your bank
 
 8 real planets
@@ -94,12 +99,12 @@ Build your weapon
 
 A story over the radio
 • Command talks to you over the radio, with a briefing for every planet
-• The evacuation counter shows how many people your defense has saved
+• The evacuation counter shows how many people get out. Reach a planet's rescue goal in one run to save it
 
 Grow stronger between runs
 • Research lab: 6 branches with 5 levels each (Hull Plating, Gold Magnet, Cannon Core, Reactor, Scanner and Salvage Drones)
 • Your satellite keeps collecting gold while you are away, for up to 4 hours
-• 36 achievements that pay out gold and unlock new colors for your satellite and its shots
+• 38 achievements that pay out gold and unlock new colors for your satellite and its shots
 
 Come back every day
 • 3 daily missions, with a bonus for clearing all of them
@@ -127,7 +132,7 @@ Planet surface maps by Solar System Scope (solarsystemscope.com), CC BY 4.0, bas
 | Promotional text | A shattered comet is raining debris on the Solar System. Aim your orbiting satellite, evolve your weapons and smash the comet core while the shuttles get everyone out. | 167/170 |
 | Keywords | `asteroid,comet,arcade,roguelite,galaxy,satellite,boss,defense,offline,laser,earth,mars,endless` | 94/100 bytes |
 
-**Description** (2885/4000 characters; same as the Play text except the two platform lines)
+**Description** (3122/4000 characters; same as the Play text except the two platform lines)
 
 ```text
 A shattered comet is raining debris on the Solar System, and only your defense satellite stands between the falling rock and our cities. Keep the sky clear while the shuttles get everyone out.
@@ -144,6 +149,8 @@ Build your weapon
 • Every level-up stops time and deals three upgrade cards: Rapid Fire, Double Shot, Piercing, Damage Boost, Explosion, Freeze Pulse, Orbital Drone and Laser Beam
 • Max out the right pair to unlock 4 weapon evolutions: Storm Cannon, Trident Lance, Cryo Blast and Sentinel Grid
 • Watch the satellite change as you upgrade: a second barrel, a laser lens, a glowing-hot barrel, a bigger core
+• Not the cards you wanted? Deal a new hand, free once per run
+• After every boss, pick one of three core crystals: faster fire, more damage, an extra life, a shield and more, for the rest of the run
 • Pay with the gold you let through, or keep it: unspent gold goes to your bank
 
 8 real planets
@@ -153,12 +160,12 @@ Build your weapon
 
 A story over the radio
 • Command talks to you over the radio, with a briefing for every planet
-• The evacuation counter shows how many people your defense has saved
+• The evacuation counter shows how many people get out. Reach a planet's rescue goal in one run to save it
 
 Grow stronger between runs
 • Research lab: 6 branches with 5 levels each (Hull Plating, Gold Magnet, Cannon Core, Reactor, Scanner and Salvage Drones)
 • Your satellite keeps collecting gold while you are away, for up to 4 hours
-• 36 achievements that pay out gold and unlock new colors for your satellite and its shots
+• 38 achievements that pay out gold and unlock new colors for your satellite and its shots
 
 Come back every day
 • 3 daily missions, with a bonus for clearing all of them
@@ -181,7 +188,7 @@ Planet surface maps by Solar System Scope (solarsystemscope.com), CC BY 4.0, bas
 
 | Text | Count |
 |---|---|
-| Welcome, Commander! Version 1.0 brings 8 planets to defend, comet-core bosses, 4 weapon evolutions, the research lab, daily challenges and 36 achievements. | 155/170 |
+| Welcome, Commander! Version 1.0 brings 8 planets to save, comet-core bosses and crystals, 4 weapon evolutions, the research lab, daily challenges and 38 achievements. | 166/170 |
 
 ### Screenshot captions
 
@@ -189,8 +196,8 @@ Planet surface maps by Solar System Scope (solarsystemscope.com), CC BY 4.0, bas
 |---|---|---|---|
 | 1 | Aiming the satellite at incoming meteors | Aim, fire, save the planet | 26/26 |
 | 2 | Comet-core boss with its health bar | Shatter the comet core | 22/26 |
-| 3 | Level-up cards showing a weapon evolution | Evolve your weapons | 19/26 |
-| 4 | Planet selection | Defend 8 real planets | 21/26 |
+| 3 | Level-up cards showing a weapon evolution and the reroll button | Evolve your weapons | 19/26 |
+| 4 | Planet selection with the planet's rescue goal | Save 8 real planets | 19/26 |
 | 5 | Research lab | Research permanent boosts | 25/26 |
 | 6 | Main menu with daily goal and daily challenge | A new challenge every day | 25/26 |
 
@@ -203,7 +210,7 @@ Planet surface maps by Solar System Scope (solarsystemscope.com), CC BY 4.0, bas
 | Title | Planet Defender: Meteor Avı | 27/30 |
 | Short description | Uydunla nişan al, meteorları vur, silahını evrimleştir ve 8 gezegeni koru. | 74/80 |
 
-**Full description** (3040/4000 characters)
+**Full description** (3314/4000 characters)
 
 ```text
 Parçalanan bir kuyruklu yıldız Güneş Sistemi'ne enkaz yağdırıyor ve düşen kayalarla şehirlerimiz arasında yalnızca senin savunma uydun duruyor. Mekikler herkesi tahliye edene kadar hattı tut!
@@ -220,6 +227,8 @@ Silahını kur
 • Her seviye atlayışta zaman durur ve üç yükseltme kartı açılır: Hızlı Ateş, Çift Atış, Delici, Hasar Artışı, Patlama, Dondurma Darbesi, Yörünge Dronu ve Lazer Işını
 • Doğru ikiliyi son kademeye çıkar ve 4 silah evriminin kilidini aç: Fırtına Topu, Üçlü Mızrak, Buz Patlaması ve Nöbetçi Ağı
 • Her yükseltme uydunun üstünde görünür: ikinci namlu, lazer merceği, kızgın namlu, daha büyük çekirdek
+• Kartları beğenmedin mi? Yenilerini çek: her oyunda bir kez bedava
+• Her boss'tan sonra 3 çekirdek kristalinden birini seç: daha hızlı ateş, daha çok hasar, fazladan can, kalkan ve dahası, oyun sonuna kadar senin
 • Gezegene ulaşan altınla öde ya da biriktir: harcanmayan altın bankana gider
 
 8 gerçek gezegen
@@ -229,12 +238,12 @@ Silahını kur
 
 Telsizden gelen hikâye
 • Komuta merkezi telsizden seninle konuşur; her gezegenin kendi brifingi var
-• Tahliye sayacı, savunmanın kaç kişiyi kurtardığını gösterir
+• Tahliye sayacı kaç kişinin kurtulduğunu gösterir; tek oyunda gezegenin kurtarma hedefine ulaşırsan gezegeni kurtarırsın
 
 Oyunlar arasında güçlen
 • Araştırma laboratuvarı: her biri 5 seviyeli 6 dal (Gövde Zırhı, Altın Mıknatısı, Top Çekirdeği, Reaktör, Tarayıcı ve Toplayıcı Dronlar)
 • Sen yokken uydun 4 saate kadar altın toplamaya devam eder
-• Altın kazandıran, uyduna ve mermilerine yeni renkler açan 36 başarım
+• Altın kazandıran, uyduna ve mermilerine yeni renkler açan 38 başarım
 
 Her gün yeni bir sebep
 • Her gün 3 görev; üçünü de bitirince ek ödül
@@ -262,7 +271,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 | Promotional text | Parçalanan bir kuyruklu yıldız Güneş Sistemi'ne enkaz yağdırıyor. Uydunla nişan al, silahını evrimleştir, çekirdeği parçala ve herkesi tahliye et! | 146/170 |
 | Keywords | `kuyruklu yıldız,asteroit,gezegen,uydu,nişancı,oyunu,arcade,galaksi,lazer,internetsiz,dünya` | 95/100 bytes |
 
-**Description** (3019/4000 characters; same as the Play text except the two platform lines)
+**Description** (3293/4000 characters; same as the Play text except the two platform lines)
 
 ```text
 Parçalanan bir kuyruklu yıldız Güneş Sistemi'ne enkaz yağdırıyor ve düşen kayalarla şehirlerimiz arasında yalnızca senin savunma uydun duruyor. Mekikler herkesi tahliye edene kadar hattı tut!
@@ -279,6 +288,8 @@ Silahını kur
 • Her seviye atlayışta zaman durur ve üç yükseltme kartı açılır: Hızlı Ateş, Çift Atış, Delici, Hasar Artışı, Patlama, Dondurma Darbesi, Yörünge Dronu ve Lazer Işını
 • Doğru ikiliyi son kademeye çıkar ve 4 silah evriminin kilidini aç: Fırtına Topu, Üçlü Mızrak, Buz Patlaması ve Nöbetçi Ağı
 • Her yükseltme uydunun üstünde görünür: ikinci namlu, lazer merceği, kızgın namlu, daha büyük çekirdek
+• Kartları beğenmedin mi? Yenilerini çek: her oyunda bir kez bedava
+• Her boss'tan sonra 3 çekirdek kristalinden birini seç: daha hızlı ateş, daha çok hasar, fazladan can, kalkan ve dahası, oyun sonuna kadar senin
 • Gezegene ulaşan altınla öde ya da biriktir: harcanmayan altın bankana gider
 
 8 gerçek gezegen
@@ -288,12 +299,12 @@ Silahını kur
 
 Telsizden gelen hikâye
 • Komuta merkezi telsizden seninle konuşur; her gezegenin kendi brifingi var
-• Tahliye sayacı, savunmanın kaç kişiyi kurtardığını gösterir
+• Tahliye sayacı kaç kişinin kurtulduğunu gösterir; tek oyunda gezegenin kurtarma hedefine ulaşırsan gezegeni kurtarırsın
 
 Oyunlar arasında güçlen
 • Araştırma laboratuvarı: her biri 5 seviyeli 6 dal (Gövde Zırhı, Altın Mıknatısı, Top Çekirdeği, Reaktör, Tarayıcı ve Toplayıcı Dronlar)
 • Sen yokken uydun 4 saate kadar altın toplamaya devam eder
-• Altın kazandıran, uyduna ve mermilerine yeni renkler açan 36 başarım
+• Altın kazandıran, uyduna ve mermilerine yeni renkler açan 38 başarım
 
 Her gün yeni bir sebep
 • Her gün 3 görev; üçünü de bitirince ek ödül
@@ -316,7 +327,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 
 | Text | Count |
 |---|---|
-| Hoş geldin, komutan! 1.0 sürümünde seni 8 gezegen, çekirdek boss'ları, 4 silah evrimi, araştırma laboratuvarı, günlük meydan okumalar ve 36 başarım bekliyor. | 157/170 |
+| Hoş geldin, komutan! 1.0 sürümünde kurtarılacak 8 gezegen, boss'lar ve çekirdek kristalleri, 4 silah evrimi, laboratuvar, günlük meydan okumalar ve 38 başarım var. | 163/170 |
 
 ### Screenshot captions
 
@@ -324,8 +335,8 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 |---|---|---|---|
 | 1 | Aiming the satellite at incoming meteors | Sürükle, nişan al, vur! | 23/26 |
 | 2 | Comet-core boss with its health bar | Kuyruklu yıldızı parçala | 24/26 |
-| 3 | Level-up cards showing a weapon evolution | Silahını evrimleştir | 20/26 |
-| 4 | Planet selection | 8 gerçek gezegeni koru | 22/26 |
+| 3 | Level-up cards showing a weapon evolution and the reroll button | Silahını evrimleştir | 20/26 |
+| 4 | Planet selection with the planet's rescue goal | 8 gerçek gezegeni kurtar | 24/26 |
 | 5 | Research lab | Kalıcı yükseltmeler | 19/26 |
 | 6 | Main menu with daily goal and daily challenge | Her gün yeni meydan okuma | 25/26 |
 
@@ -338,7 +349,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 | Title | Planet Defender: Град метеоров | 30/30 |
 | Short description | Наводи спутник, сбивай метеоры, развивай оружие и защищай 8 настоящих планет. | 77/80 |
 
-**Full description** (3017/4000 characters)
+**Full description** (3259/4000 characters)
 
 ```text
 Распавшаяся комета засыпает Солнечную систему обломками, и между падающими камнями и нашими городами стоит только твой спутник обороны. Держись, пока шаттлы эвакуируют всех!
@@ -355,6 +366,8 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 • Каждый новый уровень останавливает время и выдаёт три карты улучшений: Скорострел, Двойной выстрел, Пробитие, Усиление урона, Взрыв, Ледяной импульс, Орбитальный дрон и Лазерный луч
 • Прокачай нужную пару до максимума и открой 4 эволюции оружия: Грозовая пушка, Трезубец, Криовзрыв и Сеть стражей
 • Улучшения видны прямо на спутнике: второй ствол, лазерная линза, раскалённый ствол, ядро побольше
+• Карты не нравятся? Сдай новые: раз за забег бесплатно
+• После каждого босса выбирай один из трёх кристаллов ядра: быстрее огонь, больше урона, лишняя жизнь, щит и не только — до конца забега
 • Плати золотом, которое пропустил к планете, или копи: непотраченное золото уходит в банк
 
 8 настоящих планет
@@ -364,12 +377,12 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 
 История по радио
 • Штаб выходит на связь по радио, для каждой планеты есть свой брифинг
-• Счётчик эвакуации показывает, скольких людей спасла твоя оборона
+• Счётчик эвакуации показывает, сколько людей спасено. Достигни цели спасения планеты за один забег — и она спасена
 
 Становись сильнее между забегами
 • Лаборатория: 6 веток исследований по 5 уровней (Броня корпуса, Золотой магнит, Ядро пушки, Реактор, Сканер и Дроны-сборщики)
 • Пока тебя нет, спутник собирает золото — до 4 часов
-• 36 достижений, которые приносят золото и открывают новые цвета для спутника и его выстрелов
+• 38 достижений, которые приносят золото и открывают новые цвета для спутника и его выстрелов
 
 Каждый день
 • 3 ежедневных задания и бонус за выполнение всех трёх
@@ -397,7 +410,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 | Promotional text | Распавшаяся комета засыпает Солнечную систему обломками. Наводи спутник, развивай оружие, разбей ядро кометы и помоги эвакуировать всех! | 136/170 |
 | Keywords | `метеорит,комета,астероид,планета,космос,аркада,земля` | 98/100 bytes |
 
-**Description** (3001/4000 characters; same as the Play text except the two platform lines)
+**Description** (3243/4000 characters; same as the Play text except the two platform lines)
 
 ```text
 Распавшаяся комета засыпает Солнечную систему обломками, и между падающими камнями и нашими городами стоит только твой спутник обороны. Держись, пока шаттлы эвакуируют всех!
@@ -414,6 +427,8 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 • Каждый новый уровень останавливает время и выдаёт три карты улучшений: Скорострел, Двойной выстрел, Пробитие, Усиление урона, Взрыв, Ледяной импульс, Орбитальный дрон и Лазерный луч
 • Прокачай нужную пару до максимума и открой 4 эволюции оружия: Грозовая пушка, Трезубец, Криовзрыв и Сеть стражей
 • Улучшения видны прямо на спутнике: второй ствол, лазерная линза, раскалённый ствол, ядро побольше
+• Карты не нравятся? Сдай новые: раз за забег бесплатно
+• После каждого босса выбирай один из трёх кристаллов ядра: быстрее огонь, больше урона, лишняя жизнь, щит и не только — до конца забега
 • Плати золотом, которое пропустил к планете, или копи: непотраченное золото уходит в банк
 
 8 настоящих планет
@@ -423,12 +438,12 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 
 История по радио
 • Штаб выходит на связь по радио, для каждой планеты есть свой брифинг
-• Счётчик эвакуации показывает, скольких людей спасла твоя оборона
+• Счётчик эвакуации показывает, сколько людей спасено. Достигни цели спасения планеты за один забег — и она спасена
 
 Становись сильнее между забегами
 • Лаборатория: 6 веток исследований по 5 уровней (Броня корпуса, Золотой магнит, Ядро пушки, Реактор, Сканер и Дроны-сборщики)
 • Пока тебя нет, спутник собирает золото — до 4 часов
-• 36 достижений, которые приносят золото и открывают новые цвета для спутника и его выстрелов
+• 38 достижений, которые приносят золото и открывают новые цвета для спутника и его выстрелов
 
 Каждый день
 • 3 ежедневных задания и бонус за выполнение всех трёх
@@ -451,7 +466,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 
 | Text | Count |
 |---|---|
-| Добро пожаловать, командир! В версии 1.0: 8 планет, боссы — осколки ядра кометы, 4 эволюции оружия, лаборатория, испытания дня и 36 достижений. | 143/170 |
+| Добро пожаловать, командир! В версии 1.0: 8 планет для спасения, боссы и кристаллы ядра кометы, 4 эволюции оружия, лаборатория, испытания дня и 38 достижений. | 158/170 |
 
 ### Screenshot captions
 
@@ -459,8 +474,8 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 |---|---|---|---|
 | 1 | Aiming the satellite at incoming meteors | Целься и сбивай метеоры | 23/26 |
 | 2 | Comet-core boss with its health bar | Разбей ядро кометы | 18/26 |
-| 3 | Level-up cards showing a weapon evolution | Эволюция оружия | 15/26 |
-| 4 | Planet selection | Защити 8 настоящих планет | 25/26 |
+| 3 | Level-up cards showing a weapon evolution and the reroll button | Эволюция оружия | 15/26 |
+| 4 | Planet selection with the planet's rescue goal | Спаси 8 настоящих планет | 24/26 |
 | 5 | Research lab | Постоянные улучшения | 20/26 |
 | 6 | Main menu with daily goal and daily challenge | Испытание каждый день | 21/26 |
 
@@ -473,7 +488,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 | Title | Planet Defender: Meteoros | 25/30 |
 | Short description | Apunta tu satélite, destruye meteoros, evoluciona armas y defiende 8 planetas. | 78/80 |
 
-**Full description** (3262/4000 characters)
+**Full description** (3531/4000 characters)
 
 ```text
 Un cometa hecho pedazos bombardea el Sistema Solar con escombros, y lo único que se interpone entre las rocas y nuestras ciudades es tu satélite de defensa. ¡Resiste mientras las lanzaderas evacúan a todos!
@@ -490,6 +505,8 @@ Construye tu arma
 • Cada subida de nivel detiene el tiempo y te ofrece tres cartas de mejora: Fuego Rápido, Disparo Doble, Perforante, Más Daño, Explosión, Pulso Helado, Dron Orbital y Rayo Láser
 • Lleva al máximo la pareja adecuada y desbloquea 4 evoluciones de arma: Cañón Tormenta, Lanza Tridente, Crioexplosión y Red Centinela
 • Cada mejora se ve en el propio satélite: un segundo cañón, una lente láser, un cañón al rojo vivo, un núcleo más grande
+• ¿No te gustan las cartas? Pide otras: una vez por partida, gratis
+• Tras cada jefe, elige uno de tres cristales del núcleo: disparo más rápido, más daño, una vida extra, un escudo y más, para toda la partida
 • Paga con el oro que dejaste pasar o guárdalo: el oro que no gastes va a tu banco
 
 8 planetas reales
@@ -499,12 +516,12 @@ Construye tu arma
 
 Una historia por radio
 • El mando te habla por radio, con un informe para cada planeta
-• El contador de evacuación muestra cuántas personas ha salvado tu defensa
+• El contador de evacuación muestra cuántas personas se salvan. Alcanza la meta de rescate de un planeta en una partida y lo salvarás
 
 Hazte más fuerte entre partidas
 • Laboratorio: 6 ramas de investigación con 5 niveles cada una (Blindaje, Imán de oro, Núcleo del cañón, Reactor, Escáner y Drones recolectores)
 • Tu satélite sigue recogiendo oro mientras no estás, hasta 4 horas
-• 36 logros que dan oro y desbloquean nuevos colores para tu satélite y sus disparos
+• 38 logros que dan oro y desbloquean nuevos colores para tu satélite y sus disparos
 
 Vuelve cada día
 • 3 misiones diarias, con premio extra si completas las tres
@@ -532,7 +549,7 @@ Mapas de superficie de los planetas: Solar System Scope (solarsystemscope.com), 
 | Promotional text | Un cometa hecho pedazos bombardea el Sistema Solar con escombros. Apunta tu satélite, evoluciona tus armas y rompe el núcleo del cometa para salvar a todos. | 156/170 |
 | Keywords | `meteorito,cometa,asteroide,planeta,galaxia,espacio,disparos,defensa,tierra,roguelite,láser,jefe` | 96/100 bytes |
 
-**Description** (3243/4000 characters; same as the Play text except the two platform lines)
+**Description** (3512/4000 characters; same as the Play text except the two platform lines)
 
 ```text
 Un cometa hecho pedazos bombardea el Sistema Solar con escombros, y lo único que se interpone entre las rocas y nuestras ciudades es tu satélite de defensa. ¡Resiste mientras las lanzaderas evacúan a todos!
@@ -549,6 +566,8 @@ Construye tu arma
 • Cada subida de nivel detiene el tiempo y te ofrece tres cartas de mejora: Fuego Rápido, Disparo Doble, Perforante, Más Daño, Explosión, Pulso Helado, Dron Orbital y Rayo Láser
 • Lleva al máximo la pareja adecuada y desbloquea 4 evoluciones de arma: Cañón Tormenta, Lanza Tridente, Crioexplosión y Red Centinela
 • Cada mejora se ve en el propio satélite: un segundo cañón, una lente láser, un cañón al rojo vivo, un núcleo más grande
+• ¿No te gustan las cartas? Pide otras: una vez por partida, gratis
+• Tras cada jefe, elige uno de tres cristales del núcleo: disparo más rápido, más daño, una vida extra, un escudo y más, para toda la partida
 • Paga con el oro que dejaste pasar o guárdalo: el oro que no gastes va a tu banco
 
 8 planetas reales
@@ -558,12 +577,12 @@ Construye tu arma
 
 Una historia por radio
 • El mando te habla por radio, con un informe para cada planeta
-• El contador de evacuación muestra cuántas personas ha salvado tu defensa
+• El contador de evacuación muestra cuántas personas se salvan. Alcanza la meta de rescate de un planeta en una partida y lo salvarás
 
 Hazte más fuerte entre partidas
 • Laboratorio: 6 ramas de investigación con 5 niveles cada una (Blindaje, Imán de oro, Núcleo del cañón, Reactor, Escáner y Drones recolectores)
 • Tu satélite sigue recogiendo oro mientras no estás, hasta 4 horas
-• 36 logros que dan oro y desbloquean nuevos colores para tu satélite y sus disparos
+• 38 logros que dan oro y desbloquean nuevos colores para tu satélite y sus disparos
 
 Vuelve cada día
 • 3 misiones diarias, con premio extra si completas las tres
@@ -586,7 +605,7 @@ Mapas de superficie de los planetas: Solar System Scope (solarsystemscope.com), 
 
 | Text | Count |
 |---|---|
-| ¡Bienvenido, comandante! La versión 1.0 trae 8 planetas, jefes del núcleo del cometa, 4 evoluciones de arma, el laboratorio, desafíos diarios y 36 logros. | 154/170 |
+| ¡Bienvenido, comandante! La versión 1.0 trae 8 planetas que salvar, jefes y cristales del núcleo, 4 evoluciones de arma, el laboratorio, desafíos diarios y 38 logros. | 166/170 |
 
 ### Screenshot captions
 
@@ -594,8 +613,8 @@ Mapas de superficie de los planetas: Solar System Scope (solarsystemscope.com), 
 |---|---|---|---|
 | 1 | Aiming the satellite at incoming meteors | Apunta, dispara y resiste | 25/26 |
 | 2 | Comet-core boss with its health bar | Rompe el núcleo del cometa | 26/26 |
-| 3 | Level-up cards showing a weapon evolution | Evoluciona tus armas | 20/26 |
-| 4 | Planet selection | Protege 8 planetas reales | 25/26 |
+| 3 | Level-up cards showing a weapon evolution and the reroll button | Evoluciona tus armas | 20/26 |
+| 4 | Planet selection with the planet's rescue goal | Salva 8 planetas reales | 23/26 |
 | 5 | Research lab | Mejoras permanentes | 19/26 |
 | 6 | Main menu with daily goal and daily challenge | Un desafío nuevo cada día | 25/26 |
 

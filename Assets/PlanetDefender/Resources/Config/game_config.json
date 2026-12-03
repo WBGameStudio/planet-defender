@@ -128,6 +128,18 @@
       "weight": 0.0,
       "splitInto": 0,
       "splitType": ""
+    },
+    {
+      "id": "boss",
+      "hp": 90,
+      "speedMult": 0.0,
+      "score": 0,
+      "xp": 0,
+      "radius": 1.45,
+      "unlockAt": -1,
+      "weight": 0.0,
+      "splitInto": 0,
+      "splitType": ""
     }
   ],
   "planets": [
@@ -831,6 +843,54 @@
       "reward": 25,
       "android": "",
       "ios": "pd_revive_1"
+    },
+    {
+      "id": "boss_1",
+      "stat": "bosses",
+      "target": 1,
+      "reward": 50,
+      "android": "",
+      "ios": "pd_boss_1"
+    },
+    {
+      "id": "boss_10",
+      "stat": "bosses",
+      "target": 10,
+      "reward": 200,
+      "android": "",
+      "ios": "pd_boss_10"
+    },
+    {
+      "id": "evolve_1",
+      "stat": "evolutions",
+      "target": 1,
+      "reward": 50,
+      "android": "",
+      "ios": "pd_evolve_1"
+    },
+    {
+      "id": "evac_10m",
+      "stat": "evac",
+      "target": 10000000,
+      "reward": 40,
+      "android": "",
+      "ios": "pd_evac_10m"
+    },
+    {
+      "id": "evac_100m",
+      "stat": "evac",
+      "target": 100000000,
+      "reward": 120,
+      "android": "",
+      "ios": "pd_evac_100m"
+    },
+    {
+      "id": "evac_1b",
+      "stat": "evac",
+      "target": 1000000000,
+      "reward": 300,
+      "android": "",
+      "ios": "pd_evac_1b"
     }
   ],
   "dailyMissions": {
@@ -890,6 +950,12 @@
         "stat": "sectors",
         "target": 4,
         "reward": 60
+      },
+      {
+        "id": "d_boss",
+        "stat": "bosses",
+        "target": 1,
+        "reward": 70
       }
     ]
   },
@@ -971,5 +1037,66 @@
     "storeUrlIos": "",
     "reviewAfterRuns": 5,
     "reviewEveryDays": 60
+  },
+  "boss": {
+    "firstSector": 3,
+    "every": 3,
+    "hp": 90,
+    "hpGrowth": 1.7,
+    "radius": 1.45,
+    "speed": 0.3,
+    "spin": 0.55,
+    "weakPoints": 3,
+    "weakRadius": 0.42,
+    "weakMultiplier": 3,
+    "shardEvery": 2.8,
+    "shardEveryMin": 1.5,
+    "shardStep": 0.4,
+    "spawnSlowdown": 1.8,
+    "warnSeconds": 2.2,
+    "impactDamage": 2,
+    "gold": 80,
+    "goldStep": 40,
+    "score": 2500,
+    "scoreStep": 1500,
+    "xp": 120
+  },
+  "evolutions": [
+    {
+      "id": "storm_cannon",
+      "a": "rapid_fire",
+      "b": "damage_boost",
+      "price": 240,
+      "value": 0.4,
+      "value2": 0.85
+    },
+    {
+      "id": "trident",
+      "a": "double_shot",
+      "b": "piercing",
+      "price": 260,
+      "value": 3,
+      "value2": 1
+    },
+    {
+      "id": "cryo_blast",
+      "a": "explosion",
+      "b": "freeze_pulse",
+      "price": 260,
+      "value": 1.4,
+      "value2": 12
+    },
+    {
+      "id": "sentinel",
+      "a": "orbital_drone",
+      "b": "laser_beam",
+      "price": 300,
+      "value": 1,
+      "value2": 0.7
+    }
+  ],
+  "story": {
+    "evacPerSecond": 9000,
+    "evacSectorStep": 0.25
   }
 }

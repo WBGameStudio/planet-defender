@@ -36,8 +36,11 @@ namespace PlanetDefender
             if (table != null && table.TryGetValue(key, out var text)) return text;
             var extra = Language == "tr" ? TrMeta : Language == "ru" ? RuMeta : Language == "es" ? EsMeta : null;
             if (extra != null && extra.TryGetValue(key, out var more)) return more;
+            var story = Language == "tr" ? TrStory : Language == "ru" ? RuStory : Language == "es" ? EsStory : null;
+            if (story != null && story.TryGetValue(key, out var told)) return told;
             if (En.TryGetValue(key, out var en)) return en;
-            return EnMeta.TryGetValue(key, out var enMore) ? enMore : key;
+            if (EnMeta.TryGetValue(key, out var enMore)) return enMore;
+            return EnStory.TryGetValue(key, out var enStory) ? enStory : key;
         }
         public static string F(string key, params object[] args) => string.Format(T(key), args);
 

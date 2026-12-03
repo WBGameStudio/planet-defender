@@ -15,6 +15,8 @@ namespace PlanetDefender
         public readonly Dictionary<string, int> upgrades = new Dictionary<string, int>();
 
         public int killStreak, bestStreak;
+        public int bossKills, bossesSeen;
+        public double evacuated;   // people flown out while the planet held (the story counter on the results screen)
         public float Combo { get; private set; } = 1f;
         public ChallengeConfig challenge;   // daily challenge rule; null for a normal run
         public bool IsChallenge => challenge != null;
@@ -41,6 +43,7 @@ namespace PlanetDefender
                 runId = s.runId, planet = config.Planet(s.planet), hp = Mathf.Max(1, s.hp), level = Mathf.Max(1, s.level), xp = s.xp,
                 score = s.score, sessionGold = s.sessionGold, goldEarned = s.goldEarned, goldSpent = s.goldSpent, kills = s.kills,
                 elapsed = s.elapsedSeconds, reviveUsed = s.reviveUsed,
+                bossKills = s.bossKills, bossesSeen = s.bossesSeen, evacuated = s.evacuated,
             };
             run.maxHp = Mathf.Max(run.planet.hp + ResearchService.ExtraLives, run.hp);
             if (!string.IsNullOrEmpty(s.challengeId)) foreach (var c in config.challenges.rules) if (c.id == s.challengeId) { run.challenge = c; run.maxHp = Mathf.Max(run.hp, c.lives > 0 ? c.lives : run.maxHp); }
@@ -57,6 +60,7 @@ namespace PlanetDefender
                 runId = runId, planet = planet.id, hp = hp, level = level, xp = xp, score = score, sessionGold = sessionGold,
                 goldEarned = goldEarned, goldSpent = goldSpent, kills = kills, reviveUsed = reviveUsed, elapsedSeconds = elapsed, runSettled = settled, sectorsPassed = sectorsPassed,
                 challengeId = challenge != null ? challenge.id : "",
+                bossKills = bossKills, bossesSeen = bossesSeen, evacuated = evacuated,
             };
             foreach (var pair in upgrades) s.upgrades.Add(new UpgradeLevel { id = pair.Key, level = pair.Value });
             return s;
@@ -80,7 +84,8 @@ namespace PlanetDefender
     public sealed class PlayerStats
     {
         public float fireInterval, damage, doubleSpread, doubleOffset, explosionRadius, explosionDamage;
-        public float freezeDuration, freezeSlow, droneInterval, laserCooldown, laserDps;
+        public float freezeDuration, freezeSlow, freezePeriod, droneInterval, laserCooldown, laserDps;
+        public bool storm;   // Storm Cannon evolution: hotter, larger bolts
         public float xpMultiplier = 1, goldMultiplier = 1, meteorSpeedMultiplier = 1;
         public int shots = 1, pierce, drones;
         public bool hasShield, hasSlowPulse;
@@ -96,10 +101,14 @@ namespace PlanetDefender
             if (p.passive == "fireRate") interval *= 1f - pv;
             interval *= Mathf.Pow(1f - config.Upgrade("rapid_fire").values[0], run.Level("rapid_fire"));
             if (run.challenge != null) interval *= run.challenge.fireInterval;
+            // Evolutions (two maxed upgrades fused into one card): see EvolutionConfig in game_config.json.
+            var storm = Evolved(config, run, "storm_cannon");
+            if (storm != null) { interval *= storm.value2; s.storm = true; }
             s.fireInterval = Mathf.Max(config.caps.minFireInterval * (run.challenge != null ? run.challenge.fireInterval : 1f), interval);
 
             s.damage = config.player.bulletDamage * (p.passive == "damage" ? 1f + pv : 1f) * (1f + ResearchService.DamageBonus)
-                       * (1f + config.Upgrade("damage_boost").values[0] * run.Level("damage_boost"));
+                       * (1f + config.Upgrade("damage_boost").values[0] * run.Level("damage_boost"))
+                       * (storm != null ? 1f + storm.value : 1f);
 
             int doubleLevel = run.Level("double_shot");
             if (doubleLevel > 0)
@@ -108,10 +117,15 @@ namespace PlanetDefender
                 s.shots = 2; s.doubleSpread = up.Value(doubleLevel); s.doubleOffset = up.Value2(doubleLevel);
             }
             s.pierce = Mathf.RoundToInt(config.Upgrade("piercing").Value(run.Level("piercing")));
+            var trident = Evolved(config, run, "trident");
+            if (trident != null) { s.shots = Mathf.Max(s.shots, Mathf.RoundToInt(trident.value)); s.pierce += Mathf.RoundToInt(trident.value2); s.doubleSpread = Mathf.Max(s.doubleSpread, 7f); }
 
             int explosion = run.Level("explosion");
             s.explosionRadius = config.Upgrade("explosion").Value(explosion);
             s.explosionDamage = explosion > 0 ? config.Upgrade("explosion").Value2(explosion) * s.damage : 0;
+            var cryo = Evolved(config, run, "cryo_blast");
+            s.freezePeriod = config.freezePulsePeriod;
+            if (cryo != null) { s.explosionRadius *= cryo.value; s.freezePeriod = cryo.value2; }
 
             int freeze = run.Level("freeze_pulse");
             s.freezeDuration = config.Upgrade("freeze_pulse").Value(freeze);
@@ -124,6 +138,8 @@ namespace PlanetDefender
             int laser = run.Level("laser_beam");
             s.laserCooldown = config.Upgrade("laser_beam").Value(laser);
             s.laserDps = config.Upgrade("laser_beam").Value2(laser) * s.damage;
+            var sentinel = Evolved(config, run, "sentinel");
+            if (sentinel != null) { s.drones += Mathf.RoundToInt(sentinel.value); s.droneInterval *= sentinel.value2; s.laserCooldown *= sentinel.value2; }
 
             if (p.passive == "xpBonus") s.xpMultiplier = 1f + pv;
             if (p.passive == "goldBonus") s.goldMultiplier = 1f + pv;
@@ -135,5 +151,7 @@ namespace PlanetDefender
             s.goldMultiplier *= 1f + ResearchService.GoldBonus;
             return s;
         }
+
+        static EvolutionConfig Evolved(GameConfig config, RunState run, string id) => run.Level(id) > 0 ? config.Evolution(id) : null;
     }
 }

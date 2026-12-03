@@ -21,6 +21,18 @@ namespace PlanetDefender
         readonly CanvasGroup bannerGroup;
         readonly Queue<(string title, string body, Color color, bool fromBottom)> banners = new Queue<(string, string, Color, bool)>();
         bool bannerBusy;
+        // Boss fight: name + health bar where the sector and mission lines sit.
+        readonly TextMeshProUGUI bossName;
+        readonly RectTransform bossBar;
+        readonly Image bossFill, bossLag;
+        bool bossShown;
+        float bossLagValue = 1f;
+        // Radio: one-line messages from command, queued, never blocking play.
+        readonly RectTransform radio;
+        readonly CanvasGroup radioGroup;
+        readonly TextMeshProUGUI radioText;
+        readonly Queue<string> radioQueue = new Queue<string>();
+        bool radioBusy;
         float nextGoalRefresh;
         int shownScore, shownGold, shownHp = -1, shownLevel;
         float shownXp;
@@ -76,6 +88,23 @@ namespace PlanetDefender
             LeftOfCorner(missionLine.rectTransform, -130, 16);
             missionLine.enableAutoSizing = true; missionLine.fontSizeMin = 8; missionLine.fontSizeMax = 11; missionLine.textWrappingMode = TextWrappingModes.NoWrap;
 
+            bossName = UIKit.Text(top, "BossName", "", 11, new Color(1f, 0.45f, 0.3f), TextAlignmentOptions.Left, true, 2);
+            LeftOfCorner(bossName.rectTransform, -110, 16);
+            bossName.textWrappingMode = TextWrappingModes.NoWrap;
+            bossBar = UIKit.Rect(top, "BossBar");
+            LeftOfCorner(bossBar, -130, 10);
+            var bossTrack = UIKit.Image(bossBar, "Track", UIKit.Assets.pill, Palette.Panel, true); bossTrack.rectTransform.Stretch();
+            bossLag = UIKit.Image(bossBar, "Lag", UIKit.Assets.pill, Palette.GoldLight.WithAlpha(0.7f), true);
+            bossFill = UIKit.Image(bossBar, "Fill", UIKit.Assets.pill, new Color(1f, 0.38f, 0.22f).Hdr(1.3f), true);
+            foreach (var bar in new[] { bossLag, bossFill })
+            {
+                bar.rectTransform.anchorMin = Vector2.zero; bar.rectTransform.anchorMax = Vector2.one; bar.rectTransform.pivot = new Vector2(0, 0.5f);
+                bar.rectTransform.offsetMin = new Vector2(1, 1); bar.rectTransform.offsetMax = new Vector2(-1, -1);
+            }
+            var bossBorder = UIKit.Image(bossBar, "Border", UIKit.Assets.pillOutline, new Color(1f, 0.45f, 0.3f).WithAlpha(0.8f), true); bossBorder.rectTransform.Stretch();
+            bossName.gameObject.SetActive(false);
+            bossBar.gameObject.SetActive(false);
+
             hearts = UIKit.Rect(top, "Hearts");
             hearts.Place(new Vector2(1, 1), new Vector2(0, -56), new Vector2(CornerWidth, 24));
             var hl = hearts.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -124,6 +153,75 @@ namespace PlanetDefender
             bannerBody.fontSharedMaterial = UIKit.OutlinedFont(bannerBody.font);
             bannerBody.enableAutoSizing = true; bannerBody.fontSizeMin = 10; bannerBody.fontSizeMax = 14; bannerBody.textWrappingMode = TextWrappingModes.NoWrap;
             banner.gameObject.SetActive(false);
+
+            radio = UIKit.Panel(column, "Radio", Palette.Deep.WithAlpha(0.82f), Palette.Line).rectTransform;
+            radio.Place(new Vector2(0.5f, 0), new Vector2(0, 196), new Vector2(350, 52));
+            radioGroup = radio.gameObject.AddComponent<CanvasGroup>();
+            radioGroup.blocksRaycasts = false; radioGroup.interactable = false;
+            var dot = UIKit.Image(radio, "Dot", UIKit.Assets.softCircle, Palette.Buy);
+            dot.rectTransform.Place(new Vector2(0, 1), new Vector2(18, -15), new Vector2(10, 10));
+            dot.rectTransform.DOScale(0.6f, 0.5f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+            var radioLabel = UIKit.Text(radio, "Label", Loc.T("radio_label"), 10, Palette.Plasma, TextAlignmentOptions.Left, true, 3);
+            radioLabel.rectTransform.Place(new Vector2(0, 1), new Vector2(30, -6), new Vector2(200, 16));
+            radioText = UIKit.Text(radio, "Text", "", 12, Palette.Text, TextAlignmentOptions.TopLeft, false);
+            radioText.rectTransform.anchorMin = Vector2.zero; radioText.rectTransform.anchorMax = Vector2.one;
+            radioText.rectTransform.offsetMin = new Vector2(14, 4); radioText.rectTransform.offsetMax = new Vector2(-12, -22);
+            radioText.enableAutoSizing = true; radioText.fontSizeMin = 9; radioText.fontSizeMax = 12;
+            radio.gameObject.SetActive(false);
+        }
+
+        // A message from command at the bottom of the screen; several queue up and play one after another.
+        public void Radio(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            radioQueue.Enqueue(text);
+            if (!radioBusy) NextRadio();
+        }
+
+        void NextRadio()
+        {
+            if (radioQueue.Count == 0 || !Visible) { radioBusy = false; radio.gameObject.SetActive(false); return; }
+            radioBusy = true;
+            string text = radioQueue.Dequeue();
+            radioText.text = text;
+            radio.gameObject.SetActive(true);
+            radioGroup.alpha = 0;
+            radio.anchoredPosition = new Vector2(0, 180);
+            float hold = Mathf.Clamp(1.6f + text.Length * 0.035f, 2.4f, 4.2f);
+            AudioService.Instance?.Play(Sfx.UiClick, 0.35f, 1.5f);
+            DOTween.Sequence().SetUpdate(true).SetTarget(radioGroup)
+                .Append(radioGroup.DOFade(1f, 0.2f))
+                .Join(radio.DOAnchorPosY(196, 0.3f).SetEase(Ease.OutCubic))
+                .AppendInterval(hold)
+                .Append(radioGroup.DOFade(0f, 0.3f))
+                .OnComplete(NextRadio);
+        }
+
+        void TickBoss()
+        {
+            var arena = game.Arena;
+            bool on = arena.Boss != null;
+            if (on != bossShown)
+            {
+                bossShown = on;
+                bossName.gameObject.SetActive(on);
+                bossBar.gameObject.SetActive(on);
+                sectorLine.gameObject.SetActive(!on);
+                missionLine.gameObject.SetActive(!on);
+                if (on)
+                {
+                    bossName.text = Loc.F("boss_name", arena.BossIndex + 1);
+                    bossLagValue = 1f;
+                    bossBar.localScale = new Vector3(0f, 1f, 1f);
+                    bossBar.DOScaleX(1f, 0.5f).SetEase(Ease.OutCubic).SetUpdate(true);
+                }
+            }
+            if (!on) return;
+            float hp = arena.BossFraction;
+            // The white lag bar trails the red one so each burst of damage reads.
+            bossLagValue = hp < bossLagValue ? Mathf.MoveTowards(bossLagValue, hp, Time.unscaledDeltaTime * 0.6f) : hp;
+            bossFill.rectTransform.anchorMax = new Vector2(Mathf.Max(0.01f, hp), 1);
+            bossLag.rectTransform.anchorMax = new Vector2(Mathf.Max(0.01f, bossLagValue), 1);
         }
 
         // Short goal announcements, one at a time, so a sector and a mission landing together both get read.
@@ -236,6 +334,7 @@ namespace PlanetDefender
                 laserFill.color = laser >= 1 ? Palette.Xp.Hdr(1.4f + Mathf.PingPong(Time.unscaledTime * 3f, 0.8f)) : Palette.Xp.WithAlpha(0.7f);
             }
             RefreshGoalLines(run);
+            TickBoss();
             TrackGoldPointer();
         }
 
@@ -352,6 +451,16 @@ namespace PlanetDefender
             banner.DOKill();
             bannerBusy = false;
             banner.gameObject.SetActive(false);
+            radioQueue.Clear();
+            DOTween.Kill(radioGroup);
+            radio.DOKill();
+            radioBusy = false;
+            radio.gameObject.SetActive(false);
+            bossShown = false;
+            bossName.gameObject.SetActive(false);
+            bossBar.gameObject.SetActive(false);
+            sectorLine.gameObject.SetActive(true);
+            missionLine.gameObject.SetActive(true);
         }
     }
 
@@ -415,20 +524,36 @@ namespace PlanetDefender
         void Card(RunState run, UpgradeOffer offer, int i)
         {
             bool affordable = offer.Affordable(run);
+            bool evo = offer.IsEvolution;
             var card = UIKit.Panel(cards, "Card", affordable ? Palette.Panel : Palette.Deep);
             card.Size(96);
-            var border = UIKit.Image(card.transform, "Border", UIKit.Assets.panelOutline, affordable && i == 0 ? Palette.Plasma : Palette.Line, true);
+            var border = UIKit.Image(card.transform, "Border", UIKit.Assets.panelOutline, evo ? Palette.Gold : affordable && i == 0 ? Palette.Plasma : Palette.Line, true);
             border.rectTransform.Stretch();
             var iconBg = UIKit.Image(card.transform, "IconBg", UIKit.Assets.panel, Palette.Deep, true);
             iconBg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, 60));
-            var icon = UIKit.Image(iconBg.transform, "Icon", UIKit.Assets.upgradeIcons[offer.index], IconColor(offer.index));
-            icon.rectTransform.Stretch(12, 12, 12, 12);
-            var name = UIKit.Text(card.transform, "Name", Loc.T("up_" + offer.upgrade.id), 15, Palette.Text, TextAlignmentOptions.Left, true, 1);
+            if (evo)
+            {
+                // The two ingredients, overlapping, on a gold glow.
+                var glow = UIKit.Image(iconBg.transform, "Glow", UIKit.Assets.softCircle, Palette.Gold.WithAlpha(0.35f));
+                glow.rectTransform.Stretch(-6, -6, -6, -6);
+                var a = UIKit.Image(iconBg.transform, "IconA", UIKit.Assets.upgradeIcons[offer.index], IconColor(offer.index));
+                a.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(-9, 8), new Vector2(32, 32));
+                var b = UIKit.Image(iconBg.transform, "IconB", UIKit.Assets.upgradeIcons[offer.index2], Palette.Gold);
+                b.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(9, -8), new Vector2(32, 32));
+                glow.rectTransform.DOScale(1.15f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+            }
+            else
+            {
+                var icon = UIKit.Image(iconBg.transform, "Icon", UIKit.Assets.upgradeIcons[offer.index], IconColor(offer.index));
+                icon.rectTransform.Stretch(12, 12, 12, 12);
+            }
+            var name = UIKit.Text(card.transform, "Name", Loc.T("up_" + offer.upgrade.id), 15, evo ? Palette.Gold : Palette.Text, TextAlignmentOptions.Left, true, 1);
             name.rectTransform.Place(new Vector2(0, 1), new Vector2(88, -16), new Vector2(160, 22));
             name.enableAutoSizing = true; name.fontSizeMin = 11; name.fontSizeMax = 15; name.textWrappingMode = TextWrappingModes.NoWrap;
-            string tier = offer.currentLevel == 0 ? Loc.T("new") : Loc.F("tier", offer.currentLevel, offer.currentLevel + 1);
-            var desc = UIKit.Text(card.transform, "Desc", $"{Loc.T("up_" + offer.upgrade.id + "_d")}  <color={Palette.Tag(Palette.Plasma)}>{tier}</color>", 12, Palette.TextDim, TextAlignmentOptions.TopLeft, false);
+            string tier = evo ? Loc.T("evolution") : offer.currentLevel == 0 ? Loc.T("new") : Loc.F("tier", offer.currentLevel, offer.currentLevel + 1);
+            var desc = UIKit.Text(card.transform, "Desc", $"{Loc.T("up_" + offer.upgrade.id + "_d")}  <color={Palette.Tag(evo ? Palette.Gold : Palette.Plasma)}>{tier}</color>", 12, Palette.TextDim, TextAlignmentOptions.TopLeft, false);
             desc.rectTransform.Place(new Vector2(0, 1), new Vector2(88, -40), new Vector2(160, 46));
+            if (evo) { desc.enableAutoSizing = true; desc.fontSizeMin = 9; desc.fontSizeMax = 12; }
             // One out-of-reach card per level-up can be taken for an ad: the honest alternative to staring at a greyed-out price.
             bool viaAd = !affordable && !adOffered && game.RewardedAvailable;
             if (viaAd) adOffered = true;
@@ -640,6 +765,8 @@ namespace PlanetDefender
             string line = Loc.F("run_line", UIKit.Clock(Mathf.FloorToInt(run.elapsed)), run.sectorsPassed + 1);
             if (!settlement.newBest && data.bestScore > run.score) line += "  ·  " + Loc.F("to_best", UIKit.Num(data.bestScore - run.score));
             if (run.IsChallenge) line = Loc.T("challenge_title") + "  ·  " + line;
+            // The story's measure of the run: people flown out while the planet held.
+            if (run.evacuated >= 1) line = $"<color={Palette.Tag(Palette.Buy)}>{UIKit.Caps(Loc.F("evacuated", UIKit.People(run.evacuated)))}</color>  ·  " + line;
             runLine.text = line;
             var x = game.LastExtras;
             var parts = new System.Collections.Generic.List<string>();

@@ -32,6 +32,8 @@ namespace PlanetDefender
 
         System.Random rng;
         bool countingDown, busy, levelUpQueued, tutorialRun, tutorialGoldShown, tutorialShotHidden;
+        bool lastLifeTold;
+        static string briefedPlanet;   // the planet whose briefing already played this session
         bool firstRun, awaitingFirstPress, firstKillSent, firstGoldSent, firstLevelSent, bestAnnounced, pendingBreakAd, doubleGoldUsed;
         float bootReadyAt;
         Transform background;
@@ -147,6 +149,9 @@ namespace PlanetDefender
             Arena.ComboStep += c => UI.Hud.ComboPop(c);
             Arena.GoldSpawned += OnGoldSpawned;
             Arena.MeteorKilled += OnMeteorKilled;
+            Arena.BossArrived += OnBossArrived;
+            Arena.BossDefeated += OnBossDefeated;
+            Arena.BossCrashed += OnBossCrashed;
             var uiGo = new GameObject("UI");
             UI = uiGo.AddComponent<UIController>();
             UI.Init(this, mainCamera);
@@ -412,6 +417,7 @@ namespace PlanetDefender
                 Arena.SpawnIntroMeteor();
                 UI.Hud.PointAt(() => Arena.IntroMeteorPosition + Vector2.up * 0.55f, Loc.T("hint_intro"), Palette.Gold);
             }
+            TellStory(run, resumed);
             if (resumed) StartCountdown(() => Arena.InputEnabled = true);
             else
             {
@@ -452,7 +458,20 @@ namespace PlanetDefender
                 UI.Hud.PunchGold();
                 AudioService.Instance?.Play(Sfx.Unlock, 0.7f);
                 Juice.BloomPulse(0.7f, 0.5f);
-                if (index >= Config.sectors.bigFrom) Arena.SpawnSectorMeteor();
+                if (Config.IsBossSector(index) && Arena.Boss == null && !Arena.BossIncoming)
+                {
+                    // Boss sector: the warning and command's tip land before the core drifts in.
+                    UI.Hud.Announce(Loc.T("boss_warning"), Loc.T("boss_warning_body"), Palette.Danger);
+                    UI.Hud.Radio(Loc.T("radio_boss_warn"));
+                    AudioService.Instance?.Play(Sfx.Countdown, 0.8f, 0.6f);
+                    HapticsService.Play(Haptic.Medium);
+                    Arena.QueueBoss(Run.bossesSeen);
+                }
+                else
+                {
+                    if (index >= Config.sectors.bigFrom) Arena.SpawnSectorMeteor();
+                    UI.Hud.Radio(Loc.T("radio_sector_" + index % Loc.RadioSectorLines));
+                }
                 PlaygamaBridgeAdapter.Analytics("sector_reached", new Dictionary<string, object>
                     { { "sector", index + 2 }, { "elapsed", Mathf.RoundToInt(Run.elapsed) }, { "first_run", firstRun }, { "level", Run.level } });
             }
@@ -545,6 +564,12 @@ namespace PlanetDefender
             if (State != GameState.LevelUp || !UpgradeShop.Buy(Run, offer)) return false;
             Arena.RecomputeStats();
             AudioService.Instance?.Play(Sfx.Purchase);
+            if (offer.IsEvolution)
+            {
+                UI.Hud.Radio(Loc.T("radio_evolution"));
+                Juice.BloomPulse(1.2f, 0.6f);
+                HapticsService.Play(Haptic.Success);
+            }
             UI.Hud.SetGold(Run.sessionGold);
             return true;
         }
@@ -633,6 +658,7 @@ namespace PlanetDefender
         void OnPlanetDamaged()
         {
             Juice.LowHealth(Run.hp == 1);
+            if (Run.hp == 1 && Run.maxHp > 1 && !lastLifeTold) { lastLifeTold = true; UI.Hud.Radio(Loc.T("radio_last_life")); }
         }
 
         void OnPlanetDestroyed()

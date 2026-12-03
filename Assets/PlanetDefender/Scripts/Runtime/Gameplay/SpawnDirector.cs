@@ -10,6 +10,7 @@ namespace PlanetDefender
         readonly System.Random rng;
         float meteorTimer, goldTimer, sinceGold;
         public ChallengeConfig Rule { get; set; }   // daily challenge changes to the ramp; null for normal runs
+        public float IntervalScale { get; set; } = 1f;   // > 1 thins out spawning (during a boss fight)
 
         public SpawnDirector(GameConfig config, int seed)
         {
@@ -28,9 +29,9 @@ namespace PlanetDefender
         public float MeteorInterval(float elapsed)
         {
             var s = config.spawn;
-            if (elapsed < s.tutorialSeconds) return s.startInterval;
+            if (elapsed < s.tutorialSeconds) return s.startInterval * IntervalScale;
             float steps = (elapsed - s.tutorialSeconds) / s.rampEvery;
-            return Mathf.Max(s.minInterval, s.startInterval / Mathf.Pow(s.rampFactor, steps)) * (Rule != null ? Rule.spawnInterval : 1f);
+            return Mathf.Max(s.minInterval, s.startInterval / Mathf.Pow(s.rampFactor, steps)) * (Rule != null ? Rule.spawnInterval : 1f) * IntervalScale;
         }
 
         public float SpeedMultiplier(float elapsed)

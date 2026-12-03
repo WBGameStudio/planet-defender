@@ -236,6 +236,21 @@ namespace PlanetDefender
         public static string Clock(int seconds) => $"{Mathf.Max(0, seconds) / 60}:{Mathf.Max(0, seconds) % 60:00}";
         public static string Num(int value) => value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
+        // Head counts for the evacuation story: 950, 12K, 2.4M, 1.1B in the current language's words and decimal mark.
+        public static string People(double value)
+        {
+            var invariant = System.Globalization.CultureInfo.InvariantCulture;
+            if (value < 1000) return Mathf.FloorToInt((float)value).ToString(invariant);
+            string key = value >= 1e9 ? "num_b" : value >= 1e6 ? "num_m" : "num_k";
+            double scaled = value >= 1e9 ? value / 1e9 : value >= 1e6 ? value / 1e6 : value / 1e3;
+            string text = scaled.ToString(scaled < 10 ? "0.#" : "0", invariant);
+            if (Loc.Language != "en") text = text.Replace('.', ',');   // tr, ru, es write a decimal comma
+            return Loc.F(key, text);
+        }
+
+        // Upper case for title-style lines; Turkish dotted i becomes İ, not I.
+        public static string Caps(string text) => (Loc.Language == "tr" ? text.Replace('i', 'İ') : text).ToUpperInvariant();
+
         // Counts a TMP number up/down to target (used for score, gold and results).
         public static Tween Count(TextMeshProUGUI text, int from, int to, float duration, Func<int, string> format = null)
         {

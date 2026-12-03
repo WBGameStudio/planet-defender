@@ -156,6 +156,9 @@ namespace PlanetDefender
                 case "challenges": return s.challenges;
                 case "revive": return s.revives;
                 case "killstreak": return s.killStreak;
+                case "bosses": return s.bossKills;
+                case "evolutions": return s.evolutions;
+                case "evac": return (int)System.Math.Min(int.MaxValue, s.evacuated);
             }
             return 0;
         }
@@ -263,6 +266,7 @@ namespace PlanetDefender
                     case "score": s.progress = Mathf.Max(s.progress, run.score); break;
                     case "level": s.progress = Mathf.Max(s.progress, run.level); break;
                     case "sectors": s.progress = Mathf.Max(s.progress, run.sectorsPassed + 1); break;
+                    case "bosses": s.progress += run.bossKills; break;
                 }
                 if (s.progress >= c.target && !data.dailyMissionsPaid.Contains(s.id))
                 {

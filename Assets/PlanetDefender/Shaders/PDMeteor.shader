@@ -1,7 +1,8 @@
 // Procedural meteor: lumpy rock silhouette, lit pseudo-sphere with bump from layered noise, impact craters,
 // a burning leading edge facing the planet, and type-specific detail (an icy comet head for the fast type,
 // iron plates, magma seam, glowing damage cracks). Per-instance data comes from the vertex colour so every meteor batches:
-//   r = shape seed, g = type / 8, b = hit flash, a = damage (0..1).
+//   r = shape seed, g = type / 8, b = hit flash, a = damage (0..1). Type 6 is the boss: a comet-core fragment,
+//   dark glassy rock split by pulsing magma veins.
 Shader "PD/Meteor"
 {
     Properties
@@ -56,12 +57,12 @@ Shader "PD/Meteor"
             {
                 float3 data = PDData(i.color.rgb);
                 float seed = data.r * 97.13 + 3.1;
-                int type = (int)round(data.g * 8.0);   // 0 normal, 1 fast, 2 armored, 3 splitter, 4 big, 5 shard
+                int type = (int)round(data.g * 8.0);   // 0 normal, 1 fast, 2 armored, 3 splitter, 4 big, 5 shard, 6 boss
                 float flash = data.b;
                 float damage = i.color.a;
 
                 float2 p = (i.uv - 0.5) * 2.0;
-                float spin = (frac(seed * 0.37) - 0.5) * (type == 1 ? 2.6 : 1.4);
+                float spin = (frac(seed * 0.37) - 0.5) * (type == 1 ? 2.6 : type == 6 ? 0.5 : 1.4);
                 float2 q = mul(PDRot(_Time.y * spin + seed), p);
                 if (type == 1) q.x *= 1.12;
 
@@ -79,6 +80,7 @@ Shader "PD/Meteor"
                     edge = 0.74 * cos(seg * 0.5) / cos(k) + lumps * 0.08;
                 }
                 else if (type == 3) edge = 0.70 + 0.10 * cos(2.0 * a + seed) + lumps * 0.16;
+                else if (type == 6) edge = 0.74 + lumps * 0.18 + (PDNoise(ring * 9.0 + seed) - 0.5) * 0.07;
                 else edge = 0.72 + lumps * (type == 4 ? 0.26 : 0.24) + (PDNoise(ring * 6.0 + seed) - 0.5) * 0.04;
 
                 float aa = max(fwidth(r) * 1.4, 1e-4);
@@ -100,8 +102,8 @@ Shader "PD/Meteor"
                 {
                     float2 n2 = q / edge;
                     float z = sqrt(saturate(1.0 - dot(n2, n2)));
-                    float density = type == 4 ? 0.85 : type == 2 ? 0.25 : 0.55;
-                    float2 cr = Craters(q * (type == 4 ? 3.2 : 2.6) + seed, seed, density);
+                    float density = type == 4 ? 0.85 : type == 2 ? 0.25 : type == 6 ? 0.4 : 0.55;
+                    float2 cr = Craters(q * (type == 4 ? 3.2 : type == 6 ? 2.2 : 2.6) + seed, seed, density);
                     float h = (PDFbm(q * 3.4 + seed, 4) - 0.5) * 0.9 + PDFbm(q * 11.0 + seed * 1.7, 2) * 0.25 + cr.x;
                     // Bump from screen-space derivatives, normalised by p's own derivatives so the sign is
                     // correct on every graphics API (ddy runs top-down on some, bottom-up on others).
@@ -119,6 +121,7 @@ Shader "PD/Meteor"
                     float tone = frac(seed * 3.1);
                     float3 rock = lerp(float3(0.26, 0.15, 0.09), float3(0.22, 0.17, 0.14), tone);
                     if (type == 4) rock = float3(0.24, 0.13, 0.08);
+                    if (type == 6) rock = float3(0.13, 0.10, 0.15);
                     float3 albedo = rock * lerp(0.55, 1.25, saturate(h + 0.55));
                     albedo *= 0.85 + PDNoise(q * 26.0 + seed) * 0.3;    // grain
 
@@ -149,6 +152,14 @@ Shader "PD/Meteor"
                     // Thin warm rim keeps silhouettes readable on the dark field.
                     color += heat * 0.12 * smoothstep(0.82, 1.0, length(n2));
 
+                    if (type == 6)
+                    {
+                        // Comet core: magma veins along the crater cell edges, breathing slowly; brighter as it cracks.
+                        float vein = PDFall(0.045, 0.0, cr.y) * smoothstep(0.25, 0.6, PDFbm(q * 2.4 + seed, 3));
+                        float breathe = 0.65 + 0.35 * sin(_Time.y * 2.4 + seed);
+                        color += float3(1.9, 0.38, 0.16) * vein * breathe * (0.7 + damage * 0.9);
+                        color += float3(0.16, 0.03, 0.08) * PDFall(1.0, 0.5, length(n2));
+                    }
                     if (type == 3)
                     {
                         float seamLine = abs(q.x * 0.95 + (PDFbm(q * 3.0 + seed, 3) - 0.5) * 0.45);

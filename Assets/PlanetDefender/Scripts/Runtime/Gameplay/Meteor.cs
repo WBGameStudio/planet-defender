@@ -25,12 +25,13 @@ namespace PlanetDefender
             body.color = new Color(seed, typeIndex / 8f, Mathf.Clamp01(flash), damage);
         }
 
-        public void Hit()
+        // The boss takes a constant stream of hits: it flashes and wobbles far less, or it would read as a white blob.
+        public void Hit(float flashAmount = 1f, float punch = 0.22f)
         {
-            flash = 1f;
+            flash = Mathf.Max(flash, flashAmount);
             visual.DOKill(true);
             visual.localScale = Vector3.one;
-            visual.DOPunchScale(Vector3.one * 0.22f, 0.18f, 8, 0.6f);
+            visual.DOPunchScale(Vector3.one * punch, 0.18f, 8, 0.6f);
         }
     }
 }

@@ -8,7 +8,7 @@ namespace PlanetDefender
 {
     // The playfield: spawning, movement, combat, upgrades and passives for one run. Distance checks only (no
     // physics), one Update over flat lists, everything pooled. UI reads RunState; juice goes through events.
-    public sealed class Arena : MonoBehaviour
+    public sealed partial class Arena : MonoBehaviour
     {
         public static readonly Vector2 PlanetCenter = new Vector2(0f, -0.55f);
         static readonly int FreezeId = Shader.PropertyToID("_PD_Freeze"), PlanetPosId = Shader.PropertyToID("_PD_PlanetPos");
@@ -132,6 +132,7 @@ namespace PlanetDefender
             vfx.ClearAll();
             Shader.SetGlobalFloat(FreezeId, 0);
             freezeVisual = 0;
+            EndBoss();
         }
 
         public void ReviveClear(float radius)
@@ -209,6 +210,7 @@ namespace PlanetDefender
         {
             if (Run == null || dt <= 0) return;
             Run.elapsed += dt;
+            Run.evacuated += dt * config.story.evacPerSecond * (1f + config.story.evacSectorStep * Run.sectorsPassed);
             float time = Time.time;
             Rect view = ViewRect();
 
@@ -218,6 +220,7 @@ namespace PlanetDefender
             if (director.TickGold(dt)) SpawnGold(view);
 
             TickPassives(dt);
+            TickBoss(dt);
             float speedFactor = MeteorSpeedFactor();
             freezeVisual = Mathf.MoveTowards(freezeVisual, speedFactor < Stats.meteorSpeedMultiplier - 0.01f ? 1f : 0f, dt * 4f);
             Shader.SetGlobalFloat(FreezeId, freezeVisual);
@@ -273,7 +276,7 @@ namespace PlanetDefender
             if (Stats.freezeDuration > 0)
             {
                 freezeTimer += dt;
-                if (freezeTimer >= config.freezePulsePeriod) { freezeTimer = 0; freezeLeft = Stats.freezeDuration; SlowPulse(Palette.PlasmaSoft); }
+                if (freezeTimer >= Stats.freezePeriod) { freezeTimer = 0; freezeLeft = Stats.freezeDuration; SlowPulse(Palette.PlasmaSoft); }
             }
             if (Stats.hasSlowPulse)
             {
@@ -316,6 +319,14 @@ namespace PlanetDefender
         {
             Vector2 muzzle = Planet.Muzzle(Aim);
             if (Stats.shots <= 1) SpawnBolt(muzzle, Aim, Stats.damage, Stats.pierce, false, config.player.bulletSpeed);
+            else if (Stats.shots >= 3)
+            {
+                // Trident Lance: a straight centre bolt and two wider ones from the barrel sides.
+                Vector2 side = new Vector2(-Aim.y, Aim.x);
+                SpawnBolt(muzzle, Aim, Stats.damage, Stats.pierce, false, config.player.bulletSpeed);
+                SpawnBolt(muzzle + side * Stats.doubleOffset, Rotate(Aim, Stats.doubleSpread), Stats.damage, Stats.pierce, false, config.player.bulletSpeed);
+                SpawnBolt(muzzle - side * Stats.doubleOffset, Rotate(Aim, -Stats.doubleSpread), Stats.damage, Stats.pierce, false, config.player.bulletSpeed);
+            }
             else
             {
                 Vector2 side = new Vector2(-Aim.y, Aim.x);
@@ -328,8 +339,8 @@ namespace PlanetDefender
             // The flash sits on the barrel tip(s), not on the rule origin under the satellite.
             Vector2 tip = Planet.MuzzleTip(Aim), tipSide = new Vector2(-Aim.y, Aim.x) * Planet.BarrelSpacing;
             float flashAngle = Mathf.Atan2(Aim.y, Aim.x) * Mathf.Rad2Deg;
-            if (Stats.shots <= 1) vfx.Play(assets.muzzle, tip, 1f, null, flashAngle);
-            else
+            if (Stats.shots != 2) vfx.Play(assets.muzzle, tip, 1f, null, flashAngle);
+            if (Stats.shots >= 2)
             {
                 vfx.Play(assets.muzzle, tip + tipSide, 0.8f, null, flashAngle);
                 vfx.Play(assets.muzzle, tip - tipSide, 0.8f, null, flashAngle);
@@ -358,7 +369,7 @@ namespace PlanetDefender
                     if ((m.position - b.position).sqrMagnitude > Sq(m.radius + b.radius)) continue;
                     b.lastHitId2 = b.lastHitId; b.lastHitId = m.id;
                     vfx.Play(assets.hitSpark, b.position, 0.8f, null, Mathf.Atan2(-b.velocity.y, -b.velocity.x) * Mathf.Rad2Deg);
-                    Damage(m, b.damage, 0);
+                    Damage(m, b.damage * BossHitMultiplier(m, b.position, b.radius), 0);
                     if (b.pierceLeft-- <= 0) consumed = true;
                 }
                 if (!consumed && !b.meteorOnly && !AssistActive)
@@ -454,6 +465,7 @@ namespace PlanetDefender
             if (!m.alive) return;
             m.hp -= amount;
             if (m.hp <= 0.0001f) { Kill(m, depth); return; }
+            if (m == Boss) { m.Hit(0.08f, 0.02f); if (!quiet) AudioService.Instance?.Play(Sfx.MeteorHit, 0.3f, 0.7f); return; }
             if (quiet) { m.flash = Mathf.Max(m.flash, 0.6f); return; }
             m.Hit();
             AudioService.Instance?.Play(Sfx.MeteorHit, 0.45f);
@@ -461,6 +473,13 @@ namespace PlanetDefender
 
         void Kill(Meteor m, int depth)
         {
+            if (m == Boss)
+            {
+                Run.RegisterKill(config.combo);
+                KillBoss(m);
+                MeteorKilled?.Invoke();
+                return;
+            }
             var cfg = m.config;
             float comboBefore = Run.Combo;
             Run.RegisterKill(config.combo);
@@ -511,8 +530,15 @@ namespace PlanetDefender
         void ImpactPlanet(Meteor m)
         {
             Vector2 contact = PlanetCenter + (m.position - PlanetCenter).normalized * Planet.Radius;
+            if (m == Boss) { CrashBoss(m, contact); return; }
             vfx.Play(assets.explosionSmall, contact, m.radius / 0.48f);
             Release(m, true);
+            DamagePlanet(contact);
+        }
+
+        // One hit on the planet: invulnerability, then a passive shield, then the first-run assist may absorb it.
+        void DamagePlanet(Vector2 contact)
+        {
             if (invulnerable > 0)
             {
                 vfx.Play(assets.shieldBreak, contact, 0.6f, Palette.Plasma);
@@ -542,6 +568,7 @@ namespace PlanetDefender
             Run.hp = Mathf.Max(0, Run.hp - 1);
             Run.BreakCombo();
             Planet.Hit(Palette.Danger.Hdr(1.5f));  // material colour: HDR is kept
+            vfx.Text(contact + (contact - PlanetCenter).normalized * 0.45f, Loc.T("city_hit"), Palette.Danger, 3.8f);
             vfx.Play(assets.planetHit, contact, 1f, null, Mathf.Atan2(contact.y - PlanetCenter.y, contact.x - PlanetCenter.x) * Mathf.Rad2Deg);
             AudioService.Instance?.Play(Sfx.PlanetHit);
             HapticsService.Play(Haptic.Heavy);
@@ -621,10 +648,12 @@ namespace PlanetDefender
             var t = m.trail;
             t.transform.localScale = Vector3.one * (m.radius / 0.48f);
             var main = t.main;
-            bool fast = m.config.id == "fast", armored = m.config.id == "armored", splitter = m.config.id == "splitter";
-            main.startLifetime = fast ? 0.75f : 0.38f;
+            bool fast = m.config.id == "fast", armored = m.config.id == "armored", splitter = m.config.id == "splitter", boss = m.config.id == "boss";
+            main.startLifetime = fast ? 0.75f : boss ? 0.9f : 0.38f;
             // Fast = icy comet tail, armored = dull iron sparks, splitter = magma, the rest burn orange.
-            main.startColor = fast
+            main.startColor = boss
+                ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.4f, 0.25f), new Color(0.55f, 0.12f, 0.35f))
+                : fast
                 ? new ParticleSystem.MinMaxGradient(new Color(0.85f, 0.97f, 1f), new Color(0.3f, 0.7f, 1f))
                 : armored ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.3f), new Color(0.55f, 0.35f, 0.3f))
                 : splitter ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.75f, 0.3f), new Color(1f, 0.18f, 0.05f))
@@ -754,6 +783,8 @@ namespace PlanetDefender
             Color baseColor = SkinService.Current != null ? SkinService.Current.Bolt : Palette.PlasmaSoft;
             Color c = Color.Lerp(baseColor, Color.white, dmg / 3f * 0.55f);
             if (pierce > 0) c = Color.Lerp(c, PierceTint, 0.55f + 0.15f * pierce);
+            // Storm Cannon: a fatter, golden-white bolt.
+            if (Stats != null && Stats.storm) { c = Color.Lerp(c, Palette.GoldLight, 0.6f); width *= 1.3f; b.transform.localScale = new Vector3(width, length, 1); }
             b.renderer.color = c;
             b.tail.color = c.WithAlpha(0.26f + 0.05f * dmg);
             b.tail.transform.localScale = new Vector3(0.62f, 1.15f + 0.2f * pierce, 1);
@@ -842,6 +873,7 @@ namespace PlanetDefender
 
         public void EndRun()
         {
+            EndBoss();
             Run = null;
             Stats = null;
             Firing = false;

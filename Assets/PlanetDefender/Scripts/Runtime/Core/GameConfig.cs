@@ -32,6 +32,14 @@ namespace PlanetDefender
         public ChallengesConfig challenges = new ChallengesConfig();
         public OfflineConfig offline = new OfflineConfig();
         public MobileConfig mobile = new MobileConfig();
+        public BossConfig boss = new BossConfig();
+        public EvolutionConfig[] evolutions = new EvolutionConfig[0];
+        public StoryConfig story = new StoryConfig();
+        public EvolutionConfig Evolution(string id) { foreach (var e in evolutions) if (e.id == id) return e; return null; }
+        public int UpgradeIndex(string id) { for (int i = 0; i < upgrades.Length; i++) if (upgrades[i].id == id) return i; return 0; }
+
+        // Boss sectors (0-based sector index, as GameManager counts them): the first, then every N after it.
+        public bool IsBossSector(int index) => boss.every > 0 && index >= boss.firstSector && (index - boss.firstSector) % boss.every == 0;
         public ResearchConfig Research(string id) { foreach (var r in research) if (r.id == id) return r; return null; }
         public SkinConfig Skin(string id) { foreach (var s in skins) if (s.id == id) return s; return skins.Length > 0 ? skins[0] : null; }
 
@@ -137,4 +145,30 @@ namespace PlanetDefender
     }
 
     [Serializable] public sealed class CapsConfig { public float minFireInterval = 0.12f, maxSlow = 0.6f; }
+
+    // A piece of the comet's core: a slow giant with glowing weak points that sheds shards at the planet.
+    [Serializable] public sealed class BossConfig
+    {
+        public int firstSector = 3, every = 3;
+        public float hp = 90, hpGrowth = 1.7f, radius = 1.45f, speed = 0.3f, spin = 0.55f;
+        public int weakPoints = 3;
+        public float weakRadius = 0.42f, weakMultiplier = 3f;
+        public float shardEvery = 2.8f, shardEveryMin = 1.5f, shardStep = 0.4f, spawnSlowdown = 1.8f, warnSeconds = 2.2f;
+        public int impactDamage = 2, gold = 80, goldStep = 40, score = 2500, scoreStep = 1500, xp = 120;
+        public float Hp(int index) => hp * Mathf.Pow(hpGrowth, Mathf.Max(0, index));
+        public float ShardInterval(int index) => Mathf.Max(shardEveryMin, shardEvery - shardStep * Mathf.Max(0, index));
+        public int Gold(int index) => gold + goldStep * Mathf.Max(0, index);
+        public int Score(int index) => score + scoreStep * Mathf.Max(0, index);
+    }
+
+    // Two upgrades at their top tier unlock a one-time evolution card on later level-ups.
+    [Serializable] public sealed class EvolutionConfig
+    {
+        public string id, a, b;
+        public int price = 260;
+        public float value, value2;
+    }
+
+    // People evacuated per second of defence; later sectors move more shuttles.
+    [Serializable] public sealed class StoryConfig { public float evacPerSecond = 9000f, evacSectorStep = 0.25f; }
 }

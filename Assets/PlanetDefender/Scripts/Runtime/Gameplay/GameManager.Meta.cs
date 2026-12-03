@@ -113,6 +113,7 @@ namespace PlanetDefender
             d.stats.bestSector = Mathf.Max(d.stats.bestSector, run.sectorsPassed + 1);
             d.stats.bestLevel = Mathf.Max(d.stats.bestLevel, run.level);
             d.stats.killStreak = Mathf.Max(d.stats.killStreak, run.bestStreak);
+            d.stats.evacuated += run.evacuated;
             d.runsFinished++;
             extras.masteryLevels = MasteryService.AddRun(run.planet.id, run.score);
             extras.dailyGold = DailyMissionService.AddRun(run);
@@ -129,7 +130,7 @@ namespace PlanetDefender
             LastExtras = extras;
             SaveService.Save();
             NotificationService.AskPermissionOnce();
-            MaybeAskReview(settlement.newBest);
+            MaybeAskReview(settlement.newBest || run.bossKills > 0);
         }
 
         void OnAchievement(AchievementConfig a)
@@ -143,16 +144,17 @@ namespace PlanetDefender
 
         public static string AchievementTitle(AchievementConfig a)
         {
-            string target = a.stat == "survive" ? UIKit.Clock(a.target) : UIKit.Num(a.target);
+            string target = a.stat == "survive" ? UIKit.Clock(a.target) : a.stat == "evac" ? UIKit.People(a.target) : UIKit.Num(a.target);
             return Loc.F("ach_" + a.stat, target);
         }
 
         // The store's rating prompt after a new best, once enough runs are in and not more often than reviewEveryDays.
-        void MaybeAskReview(bool newBest)
+        // After a high point (a new best or a boss down), with the system's own rating sheet, rarely.
+        void MaybeAskReview(bool highPoint)
         {
             var d = SaveService.Data;
             var m = Config.mobile;
-            if (!newBest || d.runsFinished < m.reviewAfterRuns || !NativeBridge.ShareSupported) return;
+            if (!highPoint || d.runsFinished < m.reviewAfterRuns || !NativeBridge.ShareSupported) return;
             if (d.reviewAskedDay >= 0 && DailyService.Today - d.reviewAskedDay < m.reviewEveryDays) return;
             d.reviewAskedDay = DailyService.Today;
             SaveService.Save();

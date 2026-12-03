@@ -22,6 +22,8 @@ namespace PlanetDefender
         public float elapsedSeconds;
         public int sectorsPassed;
         public string challengeId = "";
+        public int bossKills, bossesSeen;
+        public double evacuated;
     }
 
     // GDD §14 pd_save_v1. JsonUtility cannot hold a null object, so hasSnapshot marks a live runSnapshot.
@@ -69,6 +71,8 @@ namespace PlanetDefender
     [Serializable] public sealed class LifetimeStats
     {
         public int kills, gold, bigKills, bestSector, bestLevel, revives, challenges, killStreak;
+        public int bossKills, evolutions;
+        public double evacuated;
     }
 
     // Bridge Storage on the web (the only save channel there, GDD §14). Android/iOS: a JSON file in persistentDataPath with

@@ -176,7 +176,8 @@ namespace PlanetDefender
                 int value = Mathf.Min(AchievementService.StatValue(r.a.stat), r.a.target);
                 r.title.text = GameManager.AchievementTitle(r.a);
                 r.title.color = done ? Palette.Text : Palette.TextDim;
-                r.progress.text = done ? "+" + UIKit.Num(r.a.reward) : r.a.stat == "survive" ? $"{UIKit.Clock(value)}/{UIKit.Clock(r.a.target)}" : $"{UIKit.Num(value)}/{UIKit.Num(r.a.target)}";
+                r.progress.text = done ? "+" + UIKit.Num(r.a.reward) : r.a.stat == "survive" ? $"{UIKit.Clock(value)}/{UIKit.Clock(r.a.target)}"
+                    : r.a.stat == "evac" ? $"{UIKit.People(value)}/{UIKit.People(r.a.target)}" : $"{UIKit.Num(value)}/{UIKit.Num(r.a.target)}";
                 r.progress.color = done ? Palette.Gold : Palette.TextDim;
                 r.check.color = done ? Palette.Gold : Palette.Line;
                 float f = done ? 1f : value / (float)Mathf.Max(1, r.a.target);

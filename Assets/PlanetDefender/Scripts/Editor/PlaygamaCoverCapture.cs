@@ -12,10 +12,13 @@ namespace PlanetDefender.EditorTools
     // gold around the planet, freezes the frame and renders it at the exact Playgama cover sizes with a key-art title.
     // Batch, with graphics, without -quit:  -executeMethod PlanetDefender.EditorTools.PlaygamaCoverCapture.Run
     // Output: Documentation/Playgama/Covers/
+    // RunMobile renders the store app icon (no title; MobileStoreArt applies it to the player settings) and the Google
+    // Play feature graphic the same way.
     [InitializeOnLoad]
     public static class PlaygamaCoverCapture
     {
         const string Key = "PD.Cover.Active";
+        const string ModeKey = "PD.Cover.Mobile";
         const string Output = "Documentation/Playgama/Covers";
 
         sealed class Slot
@@ -26,6 +29,9 @@ namespace PlanetDefender.EditorTools
             public float titleSize;             // font size in pixels
             public (string type, Vector2 at)[] meteors;
             public Vector2 gold, burst, aim;
+            public string output = Output;      // folder for this slot's PNG
+            public bool shieldOff;              // hide the hex shield (it reads as noise at icon size)
+            public bool NoTitle => titleSize <= 0;
         }
 
         static readonly Slot[] Slots =
@@ -56,6 +62,36 @@ namespace PlanetDefender.EditorTools
             },
         };
 
+        // App icon: the planet low left, the satellite firing up-right into a big burning meteor (no explosion over the satellite). The adaptive Android layer is
+        // the same scene 1.5x wider, so the launcher's 72/108 dp safe zone shows exactly the icon framing.
+        static readonly (string type, Vector2 at)[] IconMeteors = { ("big", new Vector2(1.7f, 1.7f)) };
+        static readonly Slot[] MobileSlots =
+        {
+            new Slot
+            {
+                name = MobileStoreArt.IconName, width = 1024, height = 1024, camera = new Vector2(0.45f, 0.2f), ortho = 2.5f,
+                meteors = IconMeteors, gold = new Vector2(9f, 9f), burst = new Vector2(9f, 9f), aim = new Vector2(0.7f, 1f),
+                output = MobileStoreArt.IconDir, shieldOff = true,
+            },
+            new Slot
+            {
+                name = MobileStoreArt.AdaptiveBackName, width = 1024, height = 1024, camera = new Vector2(0.45f, 0.2f), ortho = 2.5f * 1.5f,
+                meteors = IconMeteors, gold = new Vector2(9f, 9f), burst = new Vector2(9f, 9f), aim = new Vector2(0.7f, 1f),
+                output = MobileStoreArt.IconDir, shieldOff = true,
+            },
+            new Slot
+            {
+                name = "play_feature_graphic_1024x500", width = 1024, height = 500, camera = new Vector2(-3.15f, 0.2f), ortho = 3.3f,
+                title = new Vector2(0.3f, 0.56f), titleSize = 66,
+                meteors = new[] { ("big", new Vector2(-2.2f, 1.9f)), ("fast", new Vector2(2.45f, 2.1f)), ("armored", new Vector2(2.6f, -1.5f)),
+                    ("normal", new Vector2(1.1f, 2.6f)) },
+                gold = new Vector2(2.35f, 0.2f), burst = new Vector2(1.5f, 1.3f), aim = new Vector2(-0.75f, 1f),
+                output = MobileStoreArt.StoreArtDir,
+            },
+        };
+
+        static Slot[] Active => SessionState.GetBool(ModeKey, false) ? MobileSlots : Slots;
+
         static int step, slotIndex;
         static double next;
         static float runTime;
@@ -68,6 +104,16 @@ namespace PlanetDefender.EditorTools
         {
             EditorSceneManager.OpenScene(PlanetDefenderBuilder.ScenePath);
             PlayerPrefs.DeleteKey("bridge_storage_data_" + SaveService.Key);
+            SessionState.SetBool(ModeKey, false);
+            SessionState.SetBool(Key, true);
+            EditorApplication.isPlaying = true;
+        }
+
+        [MenuItem("Planet Defender/Store Art/Render App Icon and Feature Graphic")]
+        public static void RunMobile()
+        {
+            EditorSceneManager.OpenScene(PlanetDefenderBuilder.ScenePath);
+            SessionState.SetBool(ModeKey, true);
             SessionState.SetBool(Key, true);
             EditorApplication.isPlaying = true;
         }
@@ -93,11 +139,11 @@ namespace PlanetDefender.EditorTools
                     if (game == null || game.State != GameState.Menu) { Wait(0.2); return; }
                     PlaygamaBridgeAdapter.SkipAdsForTests = true;
                     SaveService.Data.tutorialDone = true;
-                    Directory.CreateDirectory(Output);
+                    foreach (var s in Active) Directory.CreateDirectory(s.output);
                     step++; Wait(0.5); return;
                 case 1:
                 {
-                    var slot = Slots[slotIndex];
+                    var slot = Active[slotIndex];
                     // A fresh run per cover keeps the field clean.
                     if (game.State != GameState.Menu) { game.UI.HideAll(true); game.EnterMenu(); Wait(0.5); return; }
                     game.Play();
@@ -110,7 +156,7 @@ namespace PlanetDefender.EditorTools
                 }
                 case 2:
                 {
-                    var slot = Slots[slotIndex];
+                    var slot = Active[slotIndex];
                     var a = game.Arena;
                     a.ClearField();
                     // Meteors start ~1.1 units further out so their trails have formed when they reach their mark.
@@ -126,7 +172,7 @@ namespace PlanetDefender.EditorTools
                 }
                 case 3:
                 {
-                    var slot = Slots[slotIndex];
+                    var slot = Active[slotIndex];
                     game.Run.hp = game.Run.maxHp;
                     if (game.Run.elapsed - runTime < 0.85f) { Wait(0.2); return; }
                     game.Vfx.Play(game.Assets.explosionSmall, slot.burst, 1.7f);
@@ -136,22 +182,23 @@ namespace PlanetDefender.EditorTools
                 }
                 case 4:
                 {
-                    var slot = Slots[slotIndex];
+                    var slot = Active[slotIndex];
                     if (game.Run.elapsed - runTime < 0.07f) { Wait(0.05); return; }
                     TimeController.Freeze();
                     game.Arena.DebugAim = null;
                     game.Arena.DebugCalm();
+                    if (slot.shieldOff) game.Arena.Planet.SetShield(false, Color.white, false);
                     // Frame: move the camera off the in-game framing for a key-art composition.
                     var cam = game.Juice.Camera;
                     cam.transform.position = new Vector3(slot.camera.x, slot.camera.y, cam.transform.position.z);
                     game.Juice.SetBaseSize(slot.ortho);
                     cam.orthographicSize = slot.ortho;
-                    BuildTitle(slot, cam);
+                    if (!slot.NoTitle) BuildTitle(slot, cam);
                     step++; Wait(1.2); return;
                 }
                 case 5:
                 {
-                    var slot = Slots[slotIndex];
+                    var slot = Active[slotIndex];
                     var rt = game.Juice.Camera.targetTexture;
                     var prev = RenderTexture.active;
                     RenderTexture.active = rt;
@@ -159,15 +206,21 @@ namespace PlanetDefender.EditorTools
                     img.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                     img.Apply();
                     RenderTexture.active = prev;
-                    File.WriteAllBytes(Path.Combine(Output, slot.name + ".png"), img.EncodeToPNG());
+                    File.WriteAllBytes(Path.Combine(slot.output, slot.name + ".png"), img.EncodeToPNG());
                     UnityEngine.Object.DestroyImmediate(img);
                     Debug.Log("PD_COVER " + slot.name);
-                    UnityEngine.Object.DestroyImmediate(titleRoot);
+                    if (titleRoot != null) UnityEngine.Object.DestroyImmediate(titleRoot);
                     game.Juice.Camera.transform.position = new Vector3(0, 0, game.Juice.Camera.transform.position.z);
                     TimeController.ResetAll();
                     game.UI.GetComponent<Canvas>().enabled = true;
                     slotIndex++;
-                    if (slotIndex >= Slots.Length) { Debug.Log("PD_COVERS_OK"); Finish(0); return; }
+                    if (slotIndex >= Active.Length)
+                    {
+                        if (SessionState.GetBool(ModeKey, false)) MobileStoreArt.ApplyIcons();
+                        Debug.Log("PD_COVERS_OK");
+                        Finish(0);
+                        return;
+                    }
                     step = 1; Wait(0.3); return;
                 }
             }
@@ -247,6 +300,8 @@ namespace PlanetDefender.EditorTools
         static void Finish(int code)
         {
             SessionState.SetBool(Key, false);
+            SessionState.SetBool(ModeKey, false);
+            slotIndex = 0; step = 0;
             PlaygamaBridgeAdapter.SkipAdsForTests = false;
             PlayerPrefs.DeleteKey("bridge_storage_data_" + SaveService.Key);
             EditorApplication.isPlaying = false;

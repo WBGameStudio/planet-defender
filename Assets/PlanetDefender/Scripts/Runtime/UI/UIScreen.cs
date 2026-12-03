@@ -162,7 +162,7 @@ namespace PlanetDefender
         {
             bool vibration = HapticsService.Supported, store = StoreService.Supported, social = SocialService.Supported;
             int extra = (store ? 2 : 0) + (social ? 1 : 0) + (MobileAdsService.PrivacyOptionsRequired ? 1 : 0);
-            card = Modal(column, (vibration ? 444 : 376) + extra * 62);
+            card = Modal(column, (vibration ? 444 : 376) + extra * 62 + 34);
             var title = UIKit.Text(card, "Title", Loc.T("settings"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(320, 36));
             music = Row("Music", -86, UIKit.Assets.musicIcon, Loc.T("music"), () => { var a = AudioService.Instance; a.MusicMuted = !a.MusicMuted; Refresh(); });
@@ -191,6 +191,17 @@ namespace PlanetDefender
             if (MobileAdsService.PrivacyOptionsRequired) privacy = SmallRow("Privacy", ref y, MobileAdsService.ShowPrivacyOptions, Palette.TextDim);
             var back = UIKit.Button(card, "Back", Loc.T("back"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(302, 52), () => { Hide(); onClose?.Invoke(); });
             back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(302, 52));
+            // Footer links: the privacy policy page (stores require it inside the app) and the third-party credits.
+            string policy = game.Config.mobile.privacyUrl;
+            bool hasPolicy = !string.IsNullOrEmpty(policy);
+            var credits = UIKit.Button(card, "Credits", Loc.T("credits"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(146, 30), () => game.UI.Credits.Show(), 11);
+            credits.root.Place(new Vector2(0.5f, 0), new Vector2(hasPolicy ? 76 : 0, 84), new Vector2(146, 30));
+            if (hasPolicy)
+            {
+                var link = UIKit.Button(card, "PrivacyPolicy", Loc.T("privacy_policy"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(146, 30), () => Application.OpenURL(policy), 11);
+                link.root.Place(new Vector2(0.5f, 0), new Vector2(-76, 84), new Vector2(146, 30));
+                link.label.enableAutoSizing = true; link.label.fontSizeMin = 8; link.label.fontSizeMax = 11;
+            }
             var version = UIKit.Text(card, "Version", Loc.F("version", Application.version), 10, Palette.TextDim.WithAlpha(0.7f), TextAlignmentOptions.Center, false, 1);
             version.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(300, 16));
         }
@@ -271,6 +282,38 @@ namespace PlanetDefender
             if (restore != null) restore.SetLabel(Loc.T("restore"));
             RefreshRows();
         }
+    }
+
+    // Settings → Credits: the licences that ask for attribution (planet maps, CC BY 4.0) and the rest, for transparency.
+    public sealed class CreditsScreen : UIScreen
+    {
+        readonly RectTransform card;
+
+        public CreditsScreen(Transform parent, GameManager game) : base(parent, "Credits", game, true, 0.94f)
+        {
+            card = Modal(column, 520);
+            var title = UIKit.Text(card, "Title", Loc.T("credits"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
+            title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(320, 36));
+            float y = -78;
+            Section(Loc.T("credits_planets"), "Solar System Scope (solarsystemscope.com)\nCC BY 4.0, based on NASA imagery", ref y);
+            Section(Loc.T("credits_sound"), "Kenney (kenney.nl), CC0\nSRG774 \u2014 Dark Sci-Fi Audio Pack (OpenGameArt), CC0", ref y);
+            Section(Loc.T("credits_fonts"), "Orbitron \u2014 Matt McInerney, SIL OFL 1.1\nLiberation Sans \u2014 Red Hat, SIL OFL 1.1", ref y);
+            Section(Loc.T("credits_code"), "DOTween \u2014 Demigiant\nUnity, Google Mobile Ads, Firebase", ref y);
+            var back = UIKit.Button(card, "Back", Loc.T("back"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(302, 52), () => Hide());
+            back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(302, 52));
+        }
+
+        void Section(string heading, string body, ref float y)
+        {
+            var h = UIKit.Text(card, "Heading", UIKit.Caps(heading), 12, Palette.Plasma, TextAlignmentOptions.Center, true, 2);
+            h.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(320, 20));
+            var b = UIKit.Text(card, "Body", body, 12, Palette.Text, TextAlignmentOptions.Center, false, 0);
+            b.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, y - 22), new Vector2(320, 40));
+            b.enableAutoSizing = true; b.fontSizeMin = 9; b.fontSizeMax = 12;
+            y -= 88;
+        }
+
+        protected override void OnShow() => In(card, 0f, 40, 0.9f);
     }
 
     // Language picker (flag button on the main menu, or Settings → Language). English is the default.

@@ -87,3 +87,8 @@ Desktop.ini
 /Assets/GeneratedLocalRepo/
 /Assets/GeneratedLocalRepo.meta
 /.utmp/
+
+# Store signing keys (Tools/create-upload-key.sh)
+/Keystore/
+*.keystore
+*.jks

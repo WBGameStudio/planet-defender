@@ -91,6 +91,7 @@ namespace PlanetDefender
         public string androidDailyLeaderboard = "", iosDailyLeaderboard = "planet_defender_daily";
         public string storeUrlAndroid = "https://play.google.com/store/apps/details?id=games.whitebeard.planetdefender";
         public string storeUrlIos = "";
+        public string privacyUrl = "";       // public privacy policy page; Settings links to it when set (store requirement)
         public int reviewAfterRuns = 5, reviewEveryDays = 60;
     }
 }

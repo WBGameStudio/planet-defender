@@ -23,6 +23,7 @@ namespace PlanetDefender
         public GameOverScreen GameOver { get; private set; }
         public LeaderboardScreen Leaderboard { get; private set; }
         public SettingsScreen Settings { get; private set; }
+        public CreditsScreen Credits { get; private set; }
         public CountdownOverlay Countdown { get; private set; }
         public LanguageScreen Language { get; private set; }
         public GoalsScreen Goals { get; private set; }
@@ -78,6 +79,7 @@ namespace PlanetDefender
             GameOver = new GameOverScreen(safe, game);
             Leaderboard = new LeaderboardScreen(safe, game);
             Settings = new SettingsScreen(safe, game);
+            Credits = new CreditsScreen(safe, game);
             Countdown = new CountdownOverlay(safe, game);
             Language = new LanguageScreen(safe, game);
             Goals = new GoalsScreen(safe, game);
@@ -87,7 +89,7 @@ namespace PlanetDefender
             Reward = new RewardScreen(safe, game);
             flyLayer = UIKit.Rect(safe, "Fly").Stretch();
             Toast = new ToastOverlay(flyLayer);
-            all = new UIScreen[] { Loading, Menu, Shop, Hud, LevelUp, Pause, Revive, GameOver, Leaderboard, Settings, Countdown, Language, Goals, Daily, Lab, Achievements, Reward };
+            all = new UIScreen[] { Loading, Menu, Shop, Hud, LevelUp, Pause, Revive, GameOver, Leaderboard, Settings, Credits, Countdown, Language, Goals, Daily, Lab, Achievements, Reward };
             lastSafe = default;
             Layout();
         }

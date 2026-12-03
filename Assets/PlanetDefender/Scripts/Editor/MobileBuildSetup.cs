@@ -149,10 +149,94 @@ namespace PlanetDefender.EditorTools
             Debug.Log($"PD_IOS_BUILD {report.summary.result} errors={report.summary.totalErrors}");
         }
 
+        // Store build for Google Play: a signed App Bundle. The upload key comes from Tools/create-upload-key.sh and its
+        // passwords from the environment (PD_KEYSTORE_PASS, PD_KEY_PASS), so nothing secret lands in ProjectSettings.
+        // PD_KEYSTORE and PD_KEY_ALIAS override the default path and alias; PD_VERSION_CODE sets the Play version code.
+        public const string DefaultKeystore = "Keystore/planetdefender-upload.keystore";
+
+        [MenuItem("Planet Defender/Release Build Android (AAB)")]
+        public static void ReleaseBuildAndroid()
+        {
+            lastResult = false;
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                Debug.LogError("PD_ANDROID_RELEASE switch the active platform to Android first (File > Build Profiles).");
+                return;
+            }
+            string keystore = Env("PD_KEYSTORE", DefaultKeystore), storePass = Env("PD_KEYSTORE_PASS", "");
+            string alias = Env("PD_KEY_ALIAS", "upload"), keyPass = Env("PD_KEY_PASS", storePass);
+            if (!File.Exists(keystore) || storePass.Length == 0)
+            {
+                Debug.LogError($"PD_ANDROID_RELEASE needs the upload key at {keystore} (Tools/create-upload-key.sh) and PD_KEYSTORE_PASS in the environment.");
+                return;
+            }
+            if (int.TryParse(Env("PD_VERSION_CODE", ""), out int code) && code > 0) PlayerSettings.Android.bundleVersionCode = code;
+
+            bool bundle = EditorUserBuildSettings.buildAppBundle, custom = PlayerSettings.Android.useCustomKeystore;
+            string oldStore = PlayerSettings.Android.keystoreName, oldAlias = PlayerSettings.Android.keyaliasName;
+            try
+            {
+                EditorUserBuildSettings.buildAppBundle = true;
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = Path.GetFullPath(keystore);
+                PlayerSettings.Android.keystorePass = storePass;
+                PlayerSettings.Android.keyaliasName = alias;
+                PlayerSettings.Android.keyaliasPass = keyPass;
+                Directory.CreateDirectory("Builds/Android");
+                string output = $"Builds/Android/PlanetDefender-{PlayerSettings.bundleVersion}-{PlayerSettings.Android.bundleVersionCode}.aab";
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { PlanetDefenderBuilder.ScenePath },
+                    locationPathName = output,
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.None,
+                });
+                lastResult = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+                Debug.Log($"PD_ANDROID_RELEASE {report.summary.result} {output} size={report.summary.totalSize} errors={report.summary.totalErrors}");
+            }
+            finally
+            {
+                // The passwords live only in memory for this build; the project keeps its previous signing settings.
+                PlayerSettings.Android.keystorePass = "";
+                PlayerSettings.Android.keyaliasPass = "";
+                PlayerSettings.Android.keystoreName = oldStore;
+                PlayerSettings.Android.keyaliasName = oldAlias;
+                PlayerSettings.Android.useCustomKeystore = custom;
+                EditorUserBuildSettings.buildAppBundle = bundle;
+            }
+        }
+
+        // iOS store build: an Xcode project with automatic signing for the team in PD_APPLE_TEAM_ID; archive and upload
+        // from Xcode (Product > Archive). PD_BUILD_NUMBER sets the App Store build number.
+        [MenuItem("Planet Defender/Release Build iOS (Xcode project)")]
+        public static void ReleaseBuildIos()
+        {
+            string team = Env("PD_APPLE_TEAM_ID", PlayerSettings.iOS.appleDeveloperTeamID);
+            if (!string.IsNullOrEmpty(team))
+            {
+                PlayerSettings.iOS.appleDeveloperTeamID = team;
+                PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            }
+            else Debug.LogWarning("PD_IOS_RELEASE no Apple team id (PD_APPLE_TEAM_ID); choose the team in Xcode before archiving.");
+            string build = Env("PD_BUILD_NUMBER", "");
+            if (build.Length > 0) PlayerSettings.iOS.buildNumber = build;
+            TestBuildIos();
+        }
+
+        static string Env(string name, string fallback)
+        {
+            string value = Environment.GetEnvironmentVariable(name);
+            return string.IsNullOrEmpty(value) ? fallback : value;
+        }
+
         // Command line (no dialogs): Unity -batchmode -projectPath . -buildTarget Android -executeMethod
-        // PlanetDefender.EditorTools.MobileBuildSetup.BatchAndroid   (BatchIos with -buildTarget iOS)
+        // PlanetDefender.EditorTools.MobileBuildSetup.BatchAndroid   (BatchIos with -buildTarget iOS;
+        // BatchAndroidRelease / BatchIosRelease for store builds, see Tools/build-release.sh)
         public static void BatchAndroid() => Batch(BuildTarget.Android, TestBuildAndroid);
         public static void BatchIos() => Batch(BuildTarget.iOS, TestBuildIos);
+        public static void BatchAndroidRelease() => Batch(BuildTarget.Android, ReleaseBuildAndroid);
+        public static void BatchIosRelease() => Batch(BuildTarget.iOS, ReleaseBuildIos);
 
         static void Batch(BuildTarget target, Action build)
         {

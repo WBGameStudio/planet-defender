@@ -877,6 +877,11 @@ namespace PlanetDefender
             Run = null;
             Stats = null;
             Firing = false;
+            // A run left while invulnerable (after a revive) or with Saturn's shield up must not carry the shield
+            // onto the menu and hangar planet.
+            invulnerable = 0;
+            shieldUp = false;
+            Planet.SetShield(false, Palette.Gold, false);
             AssistUntil = 0;
             autoFire = false;
             ClearIntroMeteor();

@@ -59,7 +59,25 @@ namespace PlanetDefender
                         default: parameters.Add(new Parameter(key, Clean(pair.Value.ToString(), 100))); break;
                     }
                 }
-            FirebaseAnalytics.LogEvent(Clean(name, 40), parameters.ToArray());
+            FirebaseAnalytics.LogEvent(EventName(name), parameters.ToArray());
+        }
+
+        // Firebase drops events that use its reserved names (session_start, app_open, ...); the game's own events keep their
+        // Playgama names everywhere else and get a "game_" prefix here.
+        static readonly HashSet<string> Reserved = new HashSet<string>
+        {
+            "ad_activeview", "ad_click", "ad_exposure", "ad_impression", "ad_query", "ad_reward", "adunit_exposure",
+            "app_background", "app_clear_data", "app_exception", "app_remove", "app_store_refund", "app_store_subscription_cancel",
+            "app_store_subscription_convert", "app_store_subscription_renew", "app_update", "app_upgrade", "dynamic_link_app_open",
+            "dynamic_link_app_update", "dynamic_link_first_open", "error", "first_open", "first_visit", "in_app_purchase",
+            "notification_dismiss", "notification_foreground", "notification_open", "notification_receive", "os_update",
+            "session_start", "session_start_with_rollout", "user_engagement",
+        };
+
+        static string EventName(string name)
+        {
+            string clean = Clean(name, 40);
+            return Reserved.Contains(clean) ? Clean("game_" + clean, 40) : clean;
         }
 
         // Firebase names: letters, digits and underscores, starting with a letter.

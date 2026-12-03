@@ -273,7 +273,8 @@ namespace PlanetDefender.EditorTools
         }
 
         // Xcode project: iCloud key-value storage (cloud save), Game Center, In-App Purchase, the frameworks PDNative.mm
-        // uses, and the export-compliance flag (the game uses no encryption beyond the system's HTTPS).
+        // uses, the export-compliance flag (the game uses no encryption beyond the system's HTTPS), and Analytics off at
+        // launch until consent.
         [PostProcessBuild(900)]
         public static void OnPostprocessIos(BuildTarget target, string path)
         {
@@ -296,6 +297,8 @@ namespace PlanetDefender.EditorTools
             var plist = new UnityEditor.iOS.Xcode.PlistDocument();
             plist.ReadFromFile(plistPath);
             plist.root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
+            // Firebase Analytics stays off until the consent form has an answer (FirebaseService.ApplyConsent).
+            plist.root.SetBoolean("FIREBASE_ANALYTICS_COLLECTION_ENABLED", false);
             plist.WriteToFile(plistPath);
         }
 #endif

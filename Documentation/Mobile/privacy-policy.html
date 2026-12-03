@@ -169,7 +169,7 @@
     <h3>Analytics and crash reports: Google Analytics for Firebase and Firebase Crashlytics</h3>
     <p><span class="label">What:</span> random identifiers created for this installation of the game (app instance and installation IDs); on Android also the advertising ID, and on iPhone and iPad the IDFA only if you allow tracking; device model, operating system version, language, the approximate location (country or region) Google derives from your IP address, and the app version; when you open and use the game; and the game events we send, such as a run starting and ending, score, level and sector reached, time played, upgrades, planets and research bought, missions, achievements, daily rewards, ads offered and shown, and the Remove Ads purchase. Google Analytics also records in-app purchases (product, price) automatically. Crash reports contain what the game was doing when it crashed, the state of the device at that moment (for example free memory and orientation) and a random crash-reporting ID.</p>
     <p><span class="label">Why:</span> to see which parts of the game work and which are too hard, to balance it, and to find and fix crashes. We look at these reports in summary form; they do not include your name or contact details.</p>
-    <p><span class="label">Good to know:</span> analytics and crash reporting start when the game opens and run for all players. The consent form described in <a href="#en-ads">Your ad choices</a> controls advertising; it does not switch analytics off, and the game has no separate analytics switch yet.</p>
+    <p><span class="label">Good to know:</span> crash reporting starts when the game opens. Where the consent form described in <a href="#en-ads">Your ad choices</a> applies, analytics waits for your answer: if you do not allow information to be stored on your device, the game sends no analytics at all. You can change your answer later under <span class="path">Settings → PRIVACY CHOICES</span>; switching analytics off this way also resets the analytics identifier on your device. Everywhere else, analytics starts when the game opens.</p>
     <p><span class="label">Who:</span> Google, as our service provider. <a href="https://firebase.google.com/support/privacy">Firebase privacy and security</a>.</p>
   </div>
 
@@ -209,8 +209,8 @@
   <h2 id="en-why">6. Why we use data (legal bases)</h2>
   <p>Where the EU or UK General Data Protection Regulation (GDPR) or Turkey's Personal Data Protection Law No. 6698 (KVKK) applies, we rely on:</p>
   <ul>
-    <li><strong>Your consent</strong> for personalised ads and for tracking on iOS. You can withdraw it at any time as shown above; this does not affect what happened before.</li>
-    <li><strong>Our legitimate interests</strong> in offering the game for free, keeping it stable, improving it and preventing ad fraud: non-personalised ads, analytics and crash reports.</li>
+    <li><strong>Your consent</strong> for personalised ads, for tracking on iOS, and for analytics where the consent form applies. You can withdraw it at any time as shown above; this does not affect what happened before.</li>
+    <li><strong>Our legitimate interests</strong> in offering the game for free, keeping it stable, improving it and preventing ad fraud: non-personalised ads, crash reports, and analytics where the consent form does not apply.</li>
     <li><strong>Performing our agreement with you</strong> for the Remove Ads purchase and restoring it, and for the features you use when signed in (leaderboards, achievements, cloud save).</li>
   </ul>
 
@@ -337,7 +337,7 @@
     <h3>Analiz ve çökme raporları: Google Analytics for Firebase ve Firebase Crashlytics</h3>
     <p><span class="label">Ne:</span> oyunun bu kurulumu için oluşturulan rastgele tanımlayıcılar (uygulama örneği ve kurulum kimlikleri); Android'de ayrıca reklam kimliği, iPhone ve iPad'de ise IDFA yalnızca takibe izin verirseniz; cihaz modeli, işletim sistemi sürümü, dil, Google'ın IP adresinizden çıkardığı yaklaşık konum (ülke veya bölge) ve uygulama sürümü; oyunu ne zaman açıp kullandığınız; ve bizim gönderdiğimiz oyun olayları: bir oyunun başlaması ve bitmesi, skor, ulaşılan seviye ve sektör, oyun süresi, satın alınan geliştirmeler, gezegenler ve araştırmalar, görevler, başarımlar, günlük ödüller, önerilen ve gösterilen reklamlar ve Reklamları Kaldır satın alımı gibi. Google Analytics, uygulama içi satın almaları (ürün, fiyat) da otomatik olarak kaydeder. Çökme raporları, oyunun çöktüğü anda ne yaptığını, cihazın o anki durumunu (örneğin boş bellek ve ekran yönü) ve rastgele bir çökme raporlama kimliğini içerir.</p>
     <p><span class="label">Neden:</span> oyunun hangi bölümlerinin işe yaradığını ve hangilerinin fazla zor olduğunu görmek, dengesini ayarlamak ve çökmeleri bulup düzeltmek. Bu raporlara özet olarak bakarız; adınızı veya iletişim bilgilerinizi içermezler.</p>
-    <p><span class="label">Bilmeniz iyi olur:</span> analiz ve çökme raporlama oyun açıldığında başlar ve tüm oyuncular için çalışır. <a href="#tr-ads">Reklam tercihleriniz</a> bölümünde anlatılan izin formu reklamları yönetir; analizi kapatmaz ve oyunda henüz ayrı bir analiz düğmesi yoktur.</p>
+    <p><span class="label">Bilmeniz iyi olur:</span> çökme raporlama oyun açıldığında başlar. <a href="#tr-ads">Reklam tercihleriniz</a> bölümünde anlatılan izin formunun geçerli olduğu yerlerde analiz cevabınızı bekler: cihazınızda bilgi saklanmasına izin vermezseniz oyun hiç analiz verisi göndermez. Cevabınızı daha sonra <span class="path">AYARLAR → GİZLİLİK SEÇENEKLERİ</span> bölümünden değiştirebilirsiniz; analizi bu yolla kapatmak cihazınızdaki analiz kimliğini de sıfırlar. Diğer her yerde analiz oyun açıldığında başlar.</p>
     <p><span class="label">Kim:</span> hizmet sağlayıcımız olarak Google. <a href="https://firebase.google.com/support/privacy">Firebase gizlilik ve güvenlik</a>.</p>
   </div>
 
@@ -377,8 +377,8 @@
   <h2 id="tr-why">6. Verileri neden kullanıyoruz (hukuki sebepler)</h2>
   <p>6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) veya AB ya da Birleşik Krallık Genel Veri Koruma Tüzüğü (GDPR) uygulandığında şu hukuki sebeplere dayanırız:</p>
   <ul>
-    <li><strong>Açık rızanız:</strong> kişiselleştirilmiş reklamlar ve iOS'ta takip için. Rızanızı yukarıda anlatıldığı gibi istediğiniz zaman geri alabilirsiniz; bu, önceki işlemleri etkilemez.</li>
-    <li><strong>Meşru menfaatimiz:</strong> oyunu ücretsiz sunmak, kararlı tutmak, geliştirmek ve reklam sahtekârlığını önlemek için kişiselleştirilmemiş reklamlar, analiz ve çökme raporları.</li>
+    <li><strong>Açık rızanız:</strong> kişiselleştirilmiş reklamlar, iOS'ta takip ve izin formunun geçerli olduğu yerlerde analiz için. Rızanızı yukarıda anlatıldığı gibi istediğiniz zaman geri alabilirsiniz; bu, önceki işlemleri etkilemez.</li>
+    <li><strong>Meşru menfaatimiz:</strong> oyunu ücretsiz sunmak, kararlı tutmak, geliştirmek ve reklam sahtekârlığını önlemek için kişiselleştirilmemiş reklamlar, çökme raporları ve izin formunun geçerli olmadığı yerlerde analiz.</li>
     <li><strong>Sözleşmenin kurulması ve ifası:</strong> Reklamları Kaldır satın alımı ve geri yüklenmesi ile giriş yaptığınızda kullandığınız özellikler (skor tabloları, başarımlar, bulut kaydı) için.</li>
   </ul>
 

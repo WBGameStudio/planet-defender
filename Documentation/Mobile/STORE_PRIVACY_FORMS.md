@@ -32,19 +32,18 @@ Also, outside the placeholders:
 
 Found in the code while preparing these answers. Items 1 to 4 affect what the forms and the policy can truthfully say.
 
-1. **Analytics and crash reporting run before, and regardless of, consent.** `GameManager.Meta.cs:38` calls
-   `FirebaseService.Start()` before `MobileAdsService.Start()` (which runs the iOS tracking prompt, then Google's UMP
-   consent form). `FirebaseService.cs:34` calls `SetAnalyticsCollectionEnabled(true)` unconditionally and nothing
-   calls Firebase consent mode (`SetConsent`) or reads the UMP result. So in the EEA/UK, Google Analytics for Firebase
-   sends the app instance ID, the Android advertising ID (Android), the IP address (from which Google derives coarse
-   location) and early events (`first_open`, the queued `session_start`/`first_input`/`run_start`) before the player
-   has answered the consent form, and keeps sending after a refusal. AdMob itself is handled correctly: it starts
-   only when `ConsentInformation.CanRequestAds()` is true. On iOS the IDFA is not available before the tracking
-   prompt is answered (the OS enforces this), so the iOS gap is the app instance ID, IDFV and IP. The policy states
-   this honestly ("does not switch analytics off") and gives legitimate interests as the legal basis; for an EEA/UK
-   launch, the safer fix is to start Firebase Analytics with consent defaults set to denied and update them from the
-   UMP result (or start it only after `ConsentResolved`), then revise the "Good to know" paragraph and section 6 of the
-   policy. Crashlytics without user IDs is usually treated as necessary for stability, but it starts at the same time.
+1. **Analytics waits for consent: fixed.** The app ships with Firebase Analytics collection off (Android manifest
+   flag `firebase_analytics_collection_enabled=false` in `PDShare.androidlib`, iOS Info.plist
+   `FIREBASE_ANALYTICS_COLLECTION_ENABLED=NO` from `MobileBuildSetup`). After Google's consent flow,
+   `MobileAdsService.ReadConsent` reads the TCF purposes the player chose (`IABTCF_gdprApplies`,
+   `IABTCF_PurposeConsents`) and `FirebaseService.ApplyConsent` sets consent mode to match (analytics_storage and
+   ad_storage ← purpose 1, ad_user_data ← 1 + 7, ad_personalization ← 3 + 4), turns collection on only when
+   analytics_storage is granted, and sends the events queued before the answer (dropped otherwise). A later change in
+   Settings → Privacy choices is applied the same way; withdrawing also calls `ResetAnalyticsData`. Outside GDPR
+   regions everything is allowed as before. If the form is required but never answered (offline, form error), no
+   analytics are sent that session. Crashlytics still starts at launch (no player identifiers; legitimate interests).
+   Not yet tested on a device: it needs the Firebase config files and a consent message set up for the AdMob app
+   (test it with UMP's debug geography set to EEA).
 2. **Privacy policy link inside the game: added, needs the URL.** The Settings footer now has "Privacy policy"
    (opens `mobile.privacyUrl` with `Application.OpenURL`) and "Credits". The link is hidden while `privacyUrl` is
    empty, so fill it in before release (Google Play User Data policy, App Store Review Guideline 5.1.1(i)).
@@ -339,11 +338,9 @@ last build), so App Store Connect should not ask the encryption questions for ea
 
 Places where `privacy-policy.html` and these forms differ, or where the code contradicts what either says:
 
-1. **Analytics before consent (code vs. lawful-basis wording).** The policy correctly says analytics runs for all
-   players and the consent form does not switch it off, and it names legitimate interests as the basis. In the
-   EEA/UK, reading the advertising ID and app instance ID for analytics normally needs consent, so the code
-   (item 1) rather than the text is what should change before an EEA/UK launch. After the fix, update the "Good to
-   know" paragraph and section 6 in both languages.
+1. **Analytics and consent: resolved.** The code now waits for the consent answer (item 1); the policy's "Good to
+   know" paragraph and section 6 say so in both languages (consent where the form applies, legitimate interests
+   elsewhere).
 2. **User IDs are declared in the forms but not named in the policy.** Both forms declare User ID / User IDs
    (conservative, from Play Games identity and Unity IAP). The policy mentions Play Games/Game Center sign-in and
    "random identifiers" but does not say "user ID". Acceptable, but if you keep the declaration, a reviewer may
@@ -363,10 +360,8 @@ Places where `privacy-policy.html` and these forms differ, or where the code con
 6. **Play Games Services' own analytics and diagnostics** (per Google's disclosure page) are covered by the
    Diagnostics row in the Data safety form, but the policy's Play Games paragraph only describes scores,
    achievements and the saved game.
-7. **Notification permission timing.** The policy is neutral ("If you allow notifications"), but the iOS build asks
-   at first launch while the code comment says after the first run (item 5).
-8. **Policy link in the game.** The policy is meant to be linked from the Settings screen, but no such link exists
-   yet (item 2).
+7. **Notification permission timing: resolved.** The iOS build now asks after the first finished run (item 5).
+8. **Policy link in the game: added** (Settings footer); it appears once `mobile.privacyUrl` is set (item 2).
 9. **Analytics retention.** The policy promises at most 14 months; this holds only while the Google Analytics
    property keeps its retention at 2 or 14 months (item 7).
 10. **Age rating vs. audience.** The policy and Play target audience say 13+; the expected App Store rating is 4+.

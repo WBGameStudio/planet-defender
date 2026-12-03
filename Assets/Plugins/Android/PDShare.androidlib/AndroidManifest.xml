@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Planet Defender: FileProvider for sharing the score card image (NativeBridge.AndroidShare). -->
+<!-- Planet Defender: FileProvider for sharing the score card image (NativeBridge.AndroidShare), and app-level flags. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Android 13+: local notifications (daily reward, offline gold) need this; the system asks the player. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
+        <!-- Firebase Analytics starts with the app process; it stays off until the consent form has an answer and
+             FirebaseService.ApplyConsent turns it on (the choice then persists across launches). -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.pdshare"

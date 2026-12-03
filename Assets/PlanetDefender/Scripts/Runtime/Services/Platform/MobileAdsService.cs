@@ -7,6 +7,31 @@ using GoogleMobileAds.Ump.Api;
 
 namespace PlanetDefender
 {
+    // What the player allowed in Google's consent form, for the other SDKs (Firebase Analytics). Outside the regions where
+    // the form applies everything is allowed; inside, it follows the TCF v2 purposes the player consented to, mapped the
+    // way Google's consent mode does: ad_storage ← purpose 1, ad_user_data ← 1 + 7, ad_personalization ← 3 + 4, and
+    // analytics_storage ← 1 (keeping an identifier on the device).
+    public readonly struct ConsentSignals
+    {
+        public readonly bool known, analytics, adStorage, adUserData, adPersonalization;
+
+        public ConsentSignals(bool known, bool analytics, bool adStorage, bool adUserData, bool adPersonalization)
+        {
+            this.known = known; this.analytics = analytics; this.adStorage = adStorage;
+            this.adUserData = adUserData; this.adPersonalization = adPersonalization;
+        }
+
+        public static ConsentSignals All => new ConsentSignals(true, true, true, true, true);
+        public static ConsentSignals None => new ConsentSignals(true, false, false, false, false);
+
+        // purposes: the IABTCF_PurposeConsents string, one '0'/'1' per purpose starting at purpose 1.
+        public static ConsentSignals FromTcf(string purposes)
+        {
+            bool P(int n) => purposes != null && purposes.Length >= n && purposes[n - 1] == '1';
+            return new ConsentSignals(true, P(1), P(1), P(1) && P(7), P(3) && P(4));
+        }
+    }
+
     // AdMob on Android and iOS: the mobile half of PlaygamaBridgeAdapter's ad calls (same placements, same pacing).
     // Order at boot: iOS tracking prompt (ATT) → Google consent form where required (UMP, EEA/UK) → SDK start →
     // preload one interstitial and one rewarded. Everything fails soft: no ad simply means the game carries on.
@@ -16,6 +41,9 @@ namespace PlanetDefender
         public static bool PrivacyOptionsRequired { get; private set; }
         public static event Action<bool> AdOpenChanged;
         public static event Action ConsentResolved;
+        // Fires when Consent is first known and again after the player changes it in Settings → privacy choices.
+        public static event Action ConsentUpdated;
+        public static ConsentSignals Consent { get; private set; }
 
 #if (UNITY_ANDROID || UNITY_IOS)
         static MobileConfig config;
@@ -46,6 +74,7 @@ namespace PlanetDefender
                     if (formError != null) Debug.LogWarning("UMP form: " + formError.Message);
                     PrivacyOptionsRequired = ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
                     ConsentResolved?.Invoke();
+                    ReadConsent();
                     if (ConsentInformation.CanRequestAds()) StartSdk();
                     else starting = false;
                 });
@@ -67,8 +96,57 @@ namespace PlanetDefender
         // Settings → privacy choices (shown only where the consent form applies).
         public static void ShowPrivacyOptions()
         {
-            ConsentForm.ShowPrivacyOptionsForm(error => { if (error != null) Debug.LogWarning("UMP options: " + error.Message); });
+            ConsentForm.ShowPrivacyOptionsForm(error =>
+            {
+                if (error != null) Debug.LogWarning("UMP options: " + error.Message);
+                ReadConsent();
+            });
         }
+
+        // GDPR regions: the purposes in the TCF string the consent form saved. Elsewhere (form not required, or a US-state
+        // message, which writes no TCF data): everything allowed. Required but never answered (form failed, offline):
+        // nothing allowed for this session; the form comes back on the next launch.
+        static void ReadConsent()
+        {
+            int gdprApplies = TcfInt("IABTCF_gdprApplies");
+            var status = ConsentInformation.ConsentStatus;
+            if (gdprApplies == 1) Consent = ConsentSignals.FromTcf(TcfString("IABTCF_PurposeConsents"));
+            else if (gdprApplies == 0 || status == ConsentStatus.NotRequired || status == ConsentStatus.Obtained) Consent = ConsentSignals.All;
+            else Consent = ConsentSignals.None;
+            ConsentUpdated?.Invoke();
+        }
+
+        // The consent form keeps TCF data in the platform's default store: Android's default SharedPreferences, iOS's
+        // standard NSUserDefaults (which PlayerPrefs reads on iOS).
+        static string TcfString(string key)
+        {
+#if UNITY_ANDROID
+            try { using (var prefs = DefaultPreferences()) return prefs.Call<string>("getString", key, ""); }
+            catch (Exception e) { Debug.LogWarning("TCF read: " + e.Message); return ""; }
+#else
+            return PlayerPrefs.GetString(key, "");
+#endif
+        }
+
+        static int TcfInt(string key)
+        {
+#if UNITY_ANDROID
+            try { using (var prefs = DefaultPreferences()) return prefs.Call<bool>("contains", key) ? prefs.Call<int>("getInt", key, -1) : -1; }
+            catch (Exception e) { Debug.LogWarning("TCF read: " + e.Message); return -1; }
+#else
+            return PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key, -1) : -1;
+#endif
+        }
+
+#if UNITY_ANDROID
+        static AndroidJavaObject DefaultPreferences()
+        {
+            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+            using (var manager = new AndroidJavaClass("android.preference.PreferenceManager"))
+                return manager.CallStatic<AndroidJavaObject>("getDefaultSharedPreferences", activity);
+        }
+#endif
 
         static void LoadInterstitial()
         {
@@ -146,7 +224,7 @@ namespace PlanetDefender
         public static void ShowInterstitial(Action<bool> done) => done?.Invoke(false);
         public static void ShowRewarded(Action granted, Action done) => done?.Invoke();
         public static void OnAdsRemoved() { }
-        static void Unused() { AdOpenChanged?.Invoke(false); ConsentResolved?.Invoke(); PrivacyOptionsRequired = false; Initialized = false; }
+        static void Unused() { AdOpenChanged?.Invoke(false); ConsentResolved?.Invoke(); ConsentUpdated?.Invoke(); Consent = default; PrivacyOptionsRequired = false; Initialized = false; }
 #endif
     }
 }

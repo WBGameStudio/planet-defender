@@ -11,18 +11,24 @@ namespace PlanetDefender
     // Firebase Analytics + Crashlytics on Android and iOS. The same event names the web build sends to Playgama go here,
     // so both builds compare directly. Needs google-services.json (Android) / GoogleService-Info.plist (iOS) in Assets;
     // without them Firebase stays off and events are dropped (the game is unaffected).
+    // Consent: Analytics collects nothing until Google's consent form has an answer. The app ships with collection off
+    // (Android manifest flag in PDShare.androidlib, iOS Info.plist key from MobileBuildSetup); ApplyConsent turns it on
+    // only when the player allowed it, sets Google's consent-mode types to match, and runs again when they change their
+    // mind in Settings. Events from before the answer wait in a short queue and are dropped if the answer is no.
+    // Crashlytics (crash reports without player identifiers) runs from launch.
     public static class FirebaseService
     {
         public static bool Ready { get; private set; }
         static readonly List<(string name, Dictionary<string, object> data)> early = new List<(string, Dictionary<string, object>)>();
 
 #if (UNITY_ANDROID || UNITY_IOS)
-        static bool starting;
+        static bool starting, consentKnown, analyticsAllowed;
 
         public static void Start()
         {
             if (starting || Ready) return;
             starting = true;
+            MobileAdsService.ConsentUpdated += ApplyConsent;
             FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(task =>
             {
                 starting = false;
@@ -31,18 +37,39 @@ namespace PlanetDefender
                 {
                     _ = FirebaseApp.DefaultInstance;
                     Firebase.Crashlytics.Crashlytics.ReportUncaughtExceptionsAsFatal = true;
-                    FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
                     Ready = true;
-                    foreach (var e in early) Log(e.name, e.data);
-                    early.Clear();
+                    if (MobileAdsService.Consent.known) ApplyConsent();
                 }
                 catch (System.Exception e) { Debug.LogWarning("Firebase config missing: " + e.Message); }
             });
         }
 
+        static void ApplyConsent()
+        {
+            if (!Ready) return;   // Start applies it once Firebase is up
+            var c = MobileAdsService.Consent;
+            bool wasAllowed = analyticsAllowed;
+            consentKnown = c.known;
+            analyticsAllowed = c.known && c.analytics;
+            ConsentStatus Of(bool granted) => granted ? ConsentStatus.Granted : ConsentStatus.Denied;
+            FirebaseAnalytics.SetConsent(new Dictionary<ConsentType, ConsentStatus>
+            {
+                { ConsentType.AnalyticsStorage, Of(analyticsAllowed) },
+                { ConsentType.AdStorage, Of(c.known && c.adStorage) },
+                { ConsentType.AdUserData, Of(c.known && c.adUserData) },
+                { ConsentType.AdPersonalization, Of(c.known && c.adPersonalization) },
+            });
+            FirebaseAnalytics.SetAnalyticsCollectionEnabled(analyticsAllowed);
+            if (wasAllowed && !analyticsAllowed) FirebaseAnalytics.ResetAnalyticsData();   // withdrawn: forget this install's analytics id
+            var queued = analyticsAllowed ? early.ToArray() : null;
+            early.Clear();
+            if (queued != null) foreach (var e in queued) Log(e.name, e.data);
+        }
+
         public static void Log(string name, Dictionary<string, object> data)
         {
-            if (!Ready) { if (early.Count < 50) early.Add((name, data)); return; }
+            if (!Ready || !consentKnown) { if (early.Count < 50) early.Add((name, data)); return; }
+            if (!analyticsAllowed) return;
             var parameters = new List<Parameter>();
             if (data != null)
                 foreach (var pair in data)

@@ -109,10 +109,11 @@ namespace PlanetDefender
         static void SetPlatformPause(bool paused) { if (platformPaused == paused) return; bool before = ExternalPause; platformPaused = paused; Changed(before); }
         static void Changed(bool before) { ApplyAudio(); if (before != ExternalPause) ExternalPauseChanged?.Invoke(ExternalPause); }
 
-        // Ads, platform pause and hidden tabs silence everything; the player's own mute lives in AudioService.
+        // Ads, platform pause, hidden tabs and phone interruptions (an incoming call, the notification shade) silence
+        // everything; the player's own mute lives in AudioService.
         static void ApplyAudio()
         {
-            AudioListener.pause = ExternalPause || (Available && focusLost);
+            AudioListener.pause = ExternalPause || ((Available || Application.isMobilePlatform) && focusLost);
             AudioListener.volume = PlatformAudioEnabled ? 1 : 0;
         }
 

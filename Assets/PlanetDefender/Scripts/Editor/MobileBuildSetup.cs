@@ -171,6 +171,23 @@ namespace PlanetDefender.EditorTools
         static bool lastResult;
 
 #if UNITY_IOS
+        // Some Google pods still declare iOS 12, which current Xcode refuses to build. The External Dependency Manager
+        // writes the Podfile at order 40 and runs "pod install" at 50, so the hook goes in between.
+        [PostProcessBuild(45)]
+        public static void RaisePodsDeploymentTarget(BuildTarget target, string path)
+        {
+            string podfile = Path.Combine(path, "Podfile");
+            if (target != BuildTarget.iOS || !File.Exists(podfile) || File.ReadAllText(podfile).Contains("post_install")) return;
+            File.AppendAllText(podfile,
+                "\npost_install do |installer|\n" +
+                "  installer.pods_project.targets.each do |t|\n" +
+                "    t.build_configurations.each do |c|\n" +
+                "      c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' if c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.0\n" +
+                "    end\n" +
+                "  end\n" +
+                "end\n");
+        }
+
         // Xcode project: iCloud key-value storage (cloud save), Game Center, In-App Purchase, the frameworks PDNative.mm
         // uses, and the export-compliance flag (the game uses no encryption beyond the system's HTTPS).
         [PostProcessBuild(900)]

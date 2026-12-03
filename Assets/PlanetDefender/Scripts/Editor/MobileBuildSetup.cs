@@ -127,6 +127,7 @@ namespace PlanetDefender.EditorTools
                     targetGroup = BuildTargetGroup.Android,
                     options = BuildOptions.None,
                 });
+                lastResult = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
                 Debug.Log($"PD_ANDROID_BUILD {report.summary.result} size={report.summary.totalSize} errors={report.summary.totalErrors}");
             }
             finally { EditorUserBuildSettings.buildAppBundle = bundle; }
@@ -144,8 +145,30 @@ namespace PlanetDefender.EditorTools
                 targetGroup = BuildTargetGroup.iOS,
                 options = BuildOptions.None,
             });
+            lastResult = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
             Debug.Log($"PD_IOS_BUILD {report.summary.result} errors={report.summary.totalErrors}");
         }
+
+        // Command line (no dialogs): Unity -batchmode -projectPath . -buildTarget Android -executeMethod
+        // PlanetDefender.EditorTools.MobileBuildSetup.BatchAndroid   (BatchIos with -buildTarget iOS)
+        public static void BatchAndroid() => Batch(BuildTarget.Android, TestBuildAndroid);
+        public static void BatchIos() => Batch(BuildTarget.iOS, TestBuildIos);
+
+        static void Batch(BuildTarget target, Action build)
+        {
+            int code = 1;
+            try
+            {
+                Configure();
+                if (EditorUserBuildSettings.activeBuildTarget != target) throw new InvalidOperationException("Start Unity with -buildTarget " + target);
+                build();
+                code = lastResult ? 0 : 1;
+            }
+            catch (Exception e) { Debug.LogException(e); }
+            EditorApplication.Exit(code);
+        }
+
+        static bool lastResult;
 
 #if UNITY_IOS
         // Xcode project: iCloud key-value storage (cloud save), Game Center, In-App Purchase, the frameworks PDNative.mm

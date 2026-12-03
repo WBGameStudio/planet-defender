@@ -6,4 +6,10 @@ android {
     defaultConfig {
         minSdk 25
     }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            res.srcDirs = ['res']
+        }
+    }
 }

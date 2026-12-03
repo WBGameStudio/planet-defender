@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Planet Defender: FileProvider for sharing the score card image (NativeBridge.AndroidShare). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 13+: local notifications (daily reward, offline gold) need this; the system asks the player. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
         <provider
             android:name="androidx.core.content.FileProvider"

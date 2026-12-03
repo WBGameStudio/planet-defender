@@ -85,13 +85,35 @@ namespace PlanetDefender.EditorTools
             Set("GoogleMobileAdsAndroidAppId", AdMobAndroidAppId);
             Set("GoogleMobileAdsIOSAppId", AdMobIosAppId);
             Set("UserTrackingUsageDescription", TrackingText);
+            // The plugin's own pre-build step re-runs the dependency resolver synchronously and can stall the editor
+            // build; the Gradle templates above already carry the resolved libraries, so it is switched off.
+            var pre = type.GetProperty("EnableGradleBuildPreProcessor", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (pre != null && pre.CanWrite) pre.SetValue(settings, false);
             EditorUtility.SetDirty(settings);
         }
 
         // Test builds on demand (Planet Defender → Test Build Android). Release builds go through File → Build Profiles.
+        // Plugins compile their Android build steps (AdMob's manifest processor among them) only while Android is the
+        // active platform, so a test build first switches and resumes after the script reload.
+        const string BuildAfterSwitch = "pd_build_android_after_switch";
+
+        [InitializeOnLoadMethod]
+        static void ResumeAfterSwitch()
+        {
+            if (!SessionState.GetBool(BuildAfterSwitch, false) || EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android) return;
+            SessionState.SetBool(BuildAfterSwitch, false);
+            EditorApplication.delayCall += TestBuildAndroid;
+        }
+
         [MenuItem("Planet Defender/Test Build Android (APK)")]
         public static void TestBuildAndroid()
         {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                SessionState.SetBool(BuildAfterSwitch, true);
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+                return;
+            }
             bool bundle = EditorUserBuildSettings.buildAppBundle;
             EditorUserBuildSettings.buildAppBundle = false;
             try

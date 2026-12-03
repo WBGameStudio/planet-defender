@@ -176,9 +176,11 @@ namespace PlanetDefender
                         MissionService.Tick(Run);
                         TickSectors();
                         TickBestScore();
+                        TickRescue();
                     }
-                    // A death in the same frame wins over a queued level-up.
-                    if (levelUpQueued && State == GameState.Running) { levelUpQueued = false; BeginLevelUp(); }
+                    // A death in the same frame wins over a queued level-up; a boss's crystal comes before its XP's level-up.
+                    if (CrystalDue) BeginCrystalChoice();
+                    else if (levelUpQueued && State == GameState.Running) { levelUpQueued = false; BeginLevelUp(); }
                     else if (Run != null && Run.elapsed > 200f) AudioService.Instance?.PlayMusic(Music.Pressure, 2f);
                 }
             }
@@ -385,6 +387,7 @@ namespace PlanetDefender
 
         void StartRun(RunState run, bool resumed)
         {
+            crystalQueued = false; choosingCrystal = false; skipBreakAd = false; adRerollLevel = -1;
             TimeController.ResetAll();
             Juice.ResetEffects();
             UI.HideAll();
@@ -582,6 +585,15 @@ namespace PlanetDefender
             UI.LevelUp.Hide();
             if (Run.xp >= Run.XpNeeded) { DOVirtual.DelayedCall(0.2f, () => { if (State == GameState.LevelUp) BeginLevelUp(); }, true); return; }
             SaveSnapshot();
+            if (skipBreakAd)
+            {
+                skipBreakAd = false;
+                State = GameState.Running;
+                AudioService.Instance?.Duck(false);
+                TimeController.Unfreeze(0.3f);
+                Arena.InputEnabled = true;
+                return;
+            }
             // Natural break, after the reward. Bridge and our own pacing decide whether an ad actually shows.
             busy = true;
             StartCoroutine(PlaygamaBridgeAdapter.Interstitial(PlaygamaBridgeAdapter.AdLevelUp, () =>

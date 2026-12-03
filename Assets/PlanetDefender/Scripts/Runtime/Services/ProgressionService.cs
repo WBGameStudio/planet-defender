@@ -159,6 +159,7 @@ namespace PlanetDefender
                 case "bosses": return s.bossKills;
                 case "evolutions": return s.evolutions;
                 case "evac": return (int)System.Math.Min(int.MaxValue, s.evacuated);
+                case "saved": return d.savedPlanets.Count;
             }
             return 0;
         }

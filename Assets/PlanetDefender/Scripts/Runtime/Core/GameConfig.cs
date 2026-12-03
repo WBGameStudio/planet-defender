@@ -35,7 +35,12 @@ namespace PlanetDefender
         public BossConfig boss = new BossConfig();
         public EvolutionConfig[] evolutions = new EvolutionConfig[0];
         public StoryConfig story = new StoryConfig();
+        public CrystalConfig[] crystals = new CrystalConfig[0];
+        public RerollConfig reroll = new RerollConfig();
+        public RescueConfig rescue = new RescueConfig();
         public EvolutionConfig Evolution(string id) { foreach (var e in evolutions) if (e.id == id) return e; return null; }
+        public CrystalConfig Crystal(string id) { foreach (var c in crystals) if (c.id == id) return c; return null; }
+        public int PlanetIndex(PlanetConfig p) { for (int i = 0; i < planets.Length; i++) if (planets[i] == p) return i; return 0; }
         public int UpgradeIndex(string id) { for (int i = 0; i < upgrades.Length; i++) if (upgrades[i].id == id) return i; return 0; }
 
         // Boss sectors (0-based sector index, as GameManager counts them): the first, then every N after it.
@@ -113,6 +118,7 @@ namespace PlanetDefender
         public string id, passive, texture, atmosphere;
         public int price, hp, ring;
         public float value, period, duration, visualScale, spin;
+        public double rescue;   // people to evacuate in one run to save the planet (0 = no goal)
         public Color AtmosphereColor => ColorUtility.TryParseHtmlString(atmosphere, out var c) ? c : Color.cyan;
     }
 
@@ -171,4 +177,16 @@ namespace PlanetDefender
 
     // People evacuated per second of defence; later sectors move more shuttles.
     [Serializable] public sealed class StoryConfig { public float evacPerSecond = 9000f, evacSectorStep = 0.25f; }
+
+    // Core crystal: a run-long power chosen after each boss (one of three). stat: fireRate, damage, pierce, slow, hull,
+    // shield, gold, xp; value: the amount (fractions for percentages, seconds for the shield period, count for pierce/hull).
+    [Serializable] public sealed class CrystalConfig { public string id, stat; public float value; }
+
+    // Level-up card reroll: the first ones each run are free, then a rewarded ad once per level-up, then session gold
+    // (price, doubling with every paid reroll).
+    [Serializable] public sealed class RerollConfig { public int free = 1, price = 40; public float growth = 2f; }
+
+    // Planet rescue: reaching the planet's evacuation target in one normal run saves it. The first save of each planet pays
+    // firstGold + goldStep × planet index; every save adds score.
+    [Serializable] public sealed class RescueConfig { public int firstGold = 250, goldStep = 150, score = 3000; }
 }

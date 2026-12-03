@@ -239,6 +239,7 @@ namespace PlanetDefender
             lives.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(320, 22));
             passive = UIKit.Text(card, "Passive", "", 15, Palette.Text, TextAlignmentOptions.Center, false);
             passive.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(300, 44));
+            passive.enableAutoSizing = true; passive.fontSizeMin = 10; passive.fontSizeMax = 15;   // the passive plus the rescue line
             price = UIKit.Text(card, "Price", "", 13, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
             price.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -124), new Vector2(320, 18));
             // Locked planets: how far the bank is from the price.
@@ -299,6 +300,13 @@ namespace PlanetDefender
             int bonus = planet.hp - 3;
             lives.text = Loc.F("lives", planet.hp) + (bonus > 0 ? $"  (+{bonus})" : "");
             passive.text = Loc.T("passive_" + planet.passive);
+            // The planet's rescue goal, or its "saved" mark once a run reached it.
+            if (planet.rescue > 0)
+            {
+                bool saved = SaveService.Data.savedPlanets.Contains(planet.id);
+                string goal = saved ? UIKit.Caps(Loc.T("rescued_line")) : Loc.F("rescue_goal", UIKit.People(planet.rescue));
+                passive.text += $"\n<size=80%><color={Palette.Tag(saved ? Palette.Buy : Palette.TextDim)}>{goal}</color></size>";
+            }
             if (EconomyService.IsUnlocked(planet.id))
             {
                 int mastery = MasteryService.Level(planet.id);

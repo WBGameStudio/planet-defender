@@ -155,7 +155,8 @@
       "visualScale": 1.0,
       "atmosphere": "#5FB4FF",
       "ring": 0,
-      "spin": 0.02
+      "spin": 0.02,
+      "rescue": 4500000
     },
     {
       "id": "mercury",
@@ -169,7 +170,8 @@
       "visualScale": 0.86,
       "atmosphere": "#B9B2AA",
       "ring": 0,
-      "spin": 0.012
+      "spin": 0.012,
+      "rescue": 6000000
     },
     {
       "id": "venus",
@@ -183,7 +185,8 @@
       "visualScale": 0.98,
       "atmosphere": "#FFD38A",
       "ring": 0,
-      "spin": 0.008
+      "spin": 0.008,
+      "rescue": 6500000
     },
     {
       "id": "mars",
@@ -197,7 +200,8 @@
       "visualScale": 0.92,
       "atmosphere": "#FF8C66",
       "ring": 0,
-      "spin": 0.02
+      "spin": 0.02,
+      "rescue": 7500000
     },
     {
       "id": "jupiter",
@@ -211,7 +215,8 @@
       "visualScale": 1.14,
       "atmosphere": "#F0C89A",
       "ring": 0,
-      "spin": 0.035
+      "spin": 0.035,
+      "rescue": 8000000
     },
     {
       "id": "saturn",
@@ -225,7 +230,8 @@
       "visualScale": 1.02,
       "atmosphere": "#F2DCA8",
       "ring": 1,
-      "spin": 0.032
+      "spin": 0.032,
+      "rescue": 9000000
     },
     {
       "id": "uranus",
@@ -239,7 +245,8 @@
       "visualScale": 1.04,
       "atmosphere": "#9FF2F5",
       "ring": 0,
-      "spin": 0.022
+      "spin": 0.022,
+      "rescue": 11000000
     },
     {
       "id": "neptune",
@@ -253,7 +260,8 @@
       "visualScale": 1.04,
       "atmosphere": "#5B86FF",
       "ring": 0,
-      "spin": 0.024
+      "spin": 0.024,
+      "rescue": 12500000
     }
   ],
   "upgrades": [
@@ -891,6 +899,22 @@
       "reward": 300,
       "android": "",
       "ios": "pd_evac_1b"
+    },
+    {
+      "id": "save_1",
+      "stat": "saved",
+      "target": 1,
+      "reward": 150,
+      "android": "",
+      "ios": "pd_save_1"
+    },
+    {
+      "id": "save_8",
+      "stat": "saved",
+      "target": 8,
+      "reward": 1000,
+      "android": "",
+      "ios": "pd_save_8"
     }
   ],
   "dailyMissions": {
@@ -1099,5 +1123,57 @@
   "story": {
     "evacPerSecond": 9000,
     "evacSectorStep": 0.25
+  },
+  "crystals": [
+    {
+      "id": "c_fury",
+      "stat": "fireRate",
+      "value": 0.15
+    },
+    {
+      "id": "c_power",
+      "stat": "damage",
+      "value": 0.2
+    },
+    {
+      "id": "c_lance",
+      "stat": "pierce",
+      "value": 1
+    },
+    {
+      "id": "c_frost",
+      "stat": "slow",
+      "value": 0.12
+    },
+    {
+      "id": "c_heart",
+      "stat": "hull",
+      "value": 1
+    },
+    {
+      "id": "c_aegis",
+      "stat": "shield",
+      "value": 40
+    },
+    {
+      "id": "c_midas",
+      "stat": "gold",
+      "value": 0.3
+    },
+    {
+      "id": "c_wisdom",
+      "stat": "xp",
+      "value": 0.3
+    }
+  ],
+  "reroll": {
+    "free": 1,
+    "price": 40,
+    "growth": 2.0
+  },
+  "rescue": {
+    "firstGold": 250,
+    "goldStep": 150,
+    "score": 3000
   }
 }

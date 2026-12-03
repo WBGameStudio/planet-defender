@@ -16,7 +16,7 @@ namespace PlanetDefender
         readonly List<Image> heartImages = new List<Image>();
         readonly RectTransform pointer;
         readonly TextMeshProUGUI pointerText;
-        readonly TextMeshProUGUI sectorLine, missionLine, bannerTitle, bannerBody;
+        readonly TextMeshProUGUI sectorLine, missionLine, rescueLine, bannerTitle, bannerBody;
         readonly RectTransform banner;
         readonly CanvasGroup bannerGroup;
         readonly Queue<(string title, string body, Color color, bool fromBottom)> banners = new Queue<(string, string, Color, bool)>();
@@ -87,6 +87,10 @@ namespace PlanetDefender
             missionLine = UIKit.Text(top, "Mission", "", 11, Palette.TextDim, TextAlignmentOptions.Left, false, 0);
             LeftOfCorner(missionLine.rectTransform, -130, 16);
             missionLine.enableAutoSizing = true; missionLine.fontSizeMin = 8; missionLine.fontSizeMax = 11; missionLine.textWrappingMode = TextWrappingModes.NoWrap;
+            // Planet rescue: how much of the evacuation target this run has flown out.
+            rescueLine = UIKit.Text(top, "Rescue", "", 10, Palette.Buy, TextAlignmentOptions.Left, true, 1);
+            LeftOfCorner(rescueLine.rectTransform, -148, 14);
+            rescueLine.enableAutoSizing = true; rescueLine.fontSizeMin = 7; rescueLine.fontSizeMax = 10; rescueLine.textWrappingMode = TextWrappingModes.NoWrap;
 
             bossName = UIKit.Text(top, "BossName", "", 11, new Color(1f, 0.45f, 0.3f), TextAlignmentOptions.Left, true, 2);
             LeftOfCorner(bossName.rectTransform, -110, 16);
@@ -208,6 +212,7 @@ namespace PlanetDefender
                 bossBar.gameObject.SetActive(on);
                 sectorLine.gameObject.SetActive(!on);
                 missionLine.gameObject.SetActive(!on);
+                rescueLine.gameObject.SetActive(!on);
                 if (on)
                 {
                     bossName.text = Loc.F("boss_name", arena.BossIndex + 1);
@@ -275,6 +280,9 @@ namespace PlanetDefender
             sectorLine.text = Loc.F("sector_line", run.sectorsPassed + 1, UIKit.Clock(left), UIKit.Num(game.Config.SectorBonus(run.sectorsPassed)));
             var mission = MissionService.Closest();
             missionLine.text = mission != null ? $"{mission.Title}  <color={Palette.Tag(Palette.Text)}>{mission.Progress}</color>" : "";
+            rescueLine.text = run.RescueTarget <= 0 ? ""
+                : run.rescued ? UIKit.Caps(Loc.T("rescued_line"))
+                : UIKit.Caps(Loc.F("rescue_line", Mathf.FloorToInt(run.RescueProgress * 100f), UIKit.People(run.evacuated), UIKit.People(run.RescueTarget)));
         }
 
         protected override void OnShow()
@@ -461,25 +469,29 @@ namespace PlanetDefender
             bossBar.gameObject.SetActive(false);
             sectorLine.gameObject.SetActive(true);
             missionLine.gameObject.SetActive(true);
+            rescueLine.gameObject.SetActive(true);
         }
     }
 
     // Level-up (design board "Level-up"): gameplay is frozen; three cards, at most one purchase, Skip always works.
+    // The same screen deals the core-crystal choice after a boss (three free cards, one must be taken) and the reroll
+    // button under the cards (free once per run, then an ad once per level-up, then session gold).
     public sealed class LevelUpScreen : UIScreen
     {
-        readonly TextMeshProUGUI level, gold;
+        static readonly Color CrystalColor = Palette.Hex(0xC08CFF);
+        readonly TextMeshProUGUI title, level, gold;
         readonly RectTransform header, cards;
-        readonly UIKit.ButtonParts skip;
+        readonly UIKit.ButtonParts skip, reroll;
         public UnityEngine.UI.Button SkipButton => skip.button;
         readonly List<(RectTransform card, UIKit.ButtonParts buy, UpgradeOffer offer, Image border)> rows = new List<(RectTransform, UIKit.ButtonParts, UpgradeOffer, Image)>();
-        bool locked, adOffered;
+        bool locked, adOffered, crystalMode, gift, rerolling;
 
         public LevelUpScreen(Transform parent, GameManager game) : base(parent, "LevelUp", game, true, 0.92f)
         {
             header = UIKit.Rect(column, "Header");
             header.Place(new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(390, 120));
-            var label = UIKit.Text(header, "Label", Loc.T("level_up"), 13, Palette.Xp, TextAlignmentOptions.Center, true, 4);
-            label.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(390, 20));
+            title = UIKit.Text(header, "Label", Loc.T("level_up"), 13, Palette.Xp, TextAlignmentOptions.Center, true, 4);
+            title.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(390, 20));
             level = UIKit.Text(header, "Level", "2", 52, Palette.Text, TextAlignmentOptions.Center, true);
             level.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(390, 60));
             var goldRow = UIKit.Rect(header, "Gold");
@@ -494,31 +506,167 @@ namespace PlanetDefender
             cards.sizeDelta = new Vector2(350, 330); cards.anchoredPosition = new Vector2(0, -200);
             UIKit.VStack(cards, 12);
 
-            skip = UIKit.Button(column, "Skip", Loc.T("skip"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(350, 52), () => { if (!locked) game.SkipUpgrade(); });
+            skip = UIKit.Button(column, "Skip", Loc.T("skip"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(350, 52), () => { if (!locked && !rerolling) game.SkipUpgrade(); });
             skip.root.Place(new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(350, 52));
             skip.face.sprite = UIKit.Assets.pillOutline;
+
+            reroll = UIKit.Button(column, "Reroll", "", ButtonStyle.Outline, Palette.Plasma, new Vector2(260, 44), OnReroll, 13);
+            reroll.root.Place(new Vector2(0.5f, 1), new Vector2(0, -530), new Vector2(260, 44));
         }
 
         public void Open(RunState run, List<UpgradeOffer> offers)
         {
             locked = false;
-            adOffered = false;
+            rerolling = false;
+            SetCrystalMode(false);
             Show();
             level.text = run.level.ToString();
-            bool gift = offers.Count > 0 && offers.TrueForAll(o => o.price == 0);
+            gift = offers.Count > 0 && offers.TrueForAll(o => o.price == 0);
+            Deal(run, offers);
+            header.DOKill(true);
+            level.rectTransform.localScale = Vector3.one * 2.2f;
+            level.rectTransform.DOScale(1f, 0.45f).SetEase(Ease.OutBack, 2f).SetUpdate(true);
+            In(skip.root, 0.35f, 20);
+        }
+
+        // (Re)deals the cards: on opening and after a reroll.
+        public void Deal(RunState run, List<UpgradeOffer> offers)
+        {
+            adOffered = false;
+            gold.color = Palette.Gold;
             gold.text = gift ? $"<size=13><color={Palette.Tag(Palette.Buy)}>{Loc.T("first_free")}</color></size>"
                 : UIKit.Num(run.sessionGold) + "  <size=13><color=#93A3CF>" + Loc.T("session_gold") + "</color></size>";
             gold.transform.parent.GetChild(0).gameObject.SetActive(!gift);
             gold.alignment = gift ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
             gold.textWrappingMode = TextWrappingModes.NoWrap;
             gold.rectTransform.Place(gift ? new Vector2(0.5f, 0.5f) : new Vector2(0, 0.5f), gift ? Vector2.zero : new Vector2(40, 0), new Vector2(gift ? 340 : 200, 24));
-            for (int i = cards.childCount - 1; i >= 0; i--) Object.Destroy(cards.GetChild(i).gameObject);
-            rows.Clear();
+            ClearCards();
             for (int i = 0; i < offers.Count; i++) Card(run, offers[i], i);
+            RefreshReroll();
+        }
+
+        void ClearCards()
+        {
+            for (int i = cards.childCount - 1; i >= 0; i--) { var child = cards.GetChild(i); child.SetParent(null); Object.Destroy(child.gameObject); }
+            rows.Clear();
+        }
+
+        void SetCrystalMode(bool on)
+        {
+            crystalMode = on;
+            title.text = Loc.T(on ? "crystal_title" : "level_up");
+            title.color = on ? CrystalColor : Palette.Xp;
+            level.gameObject.SetActive(!on);
+            skip.root.gameObject.SetActive(!on);
+            if (on) reroll.root.gameObject.SetActive(false);
+        }
+
+        void RefreshReroll()
+        {
+            var kind = game.NextReroll(out int price);
+            bool show = !crystalMode && !gift && !locked && kind != GameManager.RerollKind.None;
+            reroll.root.gameObject.SetActive(show);
+            if (!show) return;
+            string label = Loc.T("reroll");
+            bool coin = kind == GameManager.RerollKind.Gold;
+            if (kind == GameManager.RerollKind.Free) label += "  ·  " + Loc.T("free");
+            else if (kind == GameManager.RerollKind.Ad) label += "  ·  " + Loc.T("ad_free");
+            else label += "  " + UIKit.Num(price);
+            reroll.SetLabel(label);
+            reroll.SetCoin(coin);
+            var coinImage = reroll.face.transform.Find("Coin");
+            if (coinImage) coinImage.GetComponent<Image>().color = Palette.Gold;
+            bool can = !rerolling && (!coin || game.Run.sessionGold >= price);
+            reroll.SetInteractable(can);
+        }
+
+        void OnReroll()
+        {
+            if (locked || rerolling || crystalMode) return;
+            rerolling = true;
+            reroll.SetInteractable(false);
+            skip.SetInteractable(false);
+            game.Reroll(ok =>
+            {
+                rerolling = false;
+                skip.SetInteractable(true);
+                if (!ok) AudioService.Instance?.Play(Sfx.Denied);
+                RefreshReroll();
+            });
+        }
+
+        // After a boss: three core crystals, free, one must be taken (no skip, no reroll).
+        public void OpenCrystals(RunState run, List<CrystalConfig> crystals)
+        {
+            locked = false;
+            rerolling = false;
+            gift = false;
+            SetCrystalMode(true);
+            Show();
+            gold.text = Loc.T("crystal_pick");
+            gold.transform.parent.GetChild(0).gameObject.SetActive(false);
+            gold.alignment = TextAlignmentOptions.Center;
+            gold.color = Palette.TextDim;
+            gold.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(340, 24));
+            ClearCards();
+            for (int i = 0; i < crystals.Count; i++) CrystalCard(crystals[i], i);
             header.DOKill(true);
-            level.rectTransform.localScale = Vector3.one * 2.2f;
-            level.rectTransform.DOScale(1f, 0.45f).SetEase(Ease.OutBack, 2f).SetUpdate(true);
-            In(skip.root, 0.35f, 20);
+            title.rectTransform.localScale = Vector3.one * 1.6f;
+            title.rectTransform.DOScale(1f, 0.4f).SetEase(Ease.OutBack, 2f).SetUpdate(true);
+        }
+
+        void CrystalCard(CrystalConfig crystal, int i)
+        {
+            var card = UIKit.Panel(cards, "Crystal", Palette.Panel);
+            card.Size(96);
+            var border = UIKit.Image(card.transform, "Border", UIKit.Assets.panelOutline, CrystalColor, true);
+            border.rectTransform.Stretch();
+            var iconBg = UIKit.Image(card.transform, "IconBg", UIKit.Assets.panel, Palette.Deep, true);
+            iconBg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, 60));
+            var glow = UIKit.Image(iconBg.transform, "Glow", UIKit.Assets.softCircle, CrystalColor.WithAlpha(0.35f));
+            glow.rectTransform.Stretch(-6, -6, -6, -6);
+            glow.rectTransform.DOScale(1.15f, 0.7f).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine).SetUpdate(true);
+            var (sprite, tint) = CrystalIcon(crystal.stat);
+            var icon = UIKit.Image(iconBg.transform, "Icon", sprite, tint);
+            icon.rectTransform.Stretch(13, 13, 13, 13);
+            var name = UIKit.Text(card.transform, "Name", UIKit.Caps(Loc.T("cr_" + crystal.id)), 15, CrystalColor, TextAlignmentOptions.Left, true, 1);
+            name.rectTransform.Place(new Vector2(0, 1), new Vector2(88, -16), new Vector2(160, 22));
+            name.enableAutoSizing = true; name.fontSizeMin = 11; name.fontSizeMax = 15; name.textWrappingMode = TextWrappingModes.NoWrap;
+            var desc = UIKit.Text(card.transform, "Desc", Loc.T("cr_" + crystal.id + "_d"), 12, Palette.TextDim, TextAlignmentOptions.TopLeft, false);
+            desc.rectTransform.Place(new Vector2(0, 1), new Vector2(88, -40), new Vector2(160, 46));
+            desc.enableAutoSizing = true; desc.fontSizeMin = 9; desc.fontSizeMax = 12;
+            var take = UIKit.Button(card.transform, "Take", Loc.T("take"), ButtonStyle.Buy, Palette.Buy, new Vector2(82, 44), null, 14);
+            take.root.Place(new Vector2(1, 0.5f), new Vector2(-14, 2), new Vector2(82, 44));
+            var rt = card.rectTransform;
+            take.button.onClick.AddListener(() =>
+            {
+                if (locked) return;
+                game.PickCrystal(crystal);
+                Taken(rt);
+            });
+            rows.Add((rt, take, null, border));
+            var cg = card.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0;
+            rt.localScale = Vector3.one * 0.8f;
+            DOTween.Sequence().SetUpdate(true).SetDelay(0.15f + i * 0.1f)
+                .Append(cg.DOFade(1, 0.2f))
+                .Join(rt.DOScale(1f, 0.4f).SetEase(Ease.OutBack, 1.8f));
+        }
+
+        static (Sprite, Color) CrystalIcon(string stat)
+        {
+            var a = UIKit.Assets;
+            switch (stat)
+            {
+                case "fireRate": return (a.upgradeIcons[0], Palette.Plasma);
+                case "pierce": return (a.upgradeIcons[2], Palette.Plasma);
+                case "damage": return (a.upgradeIcons[3], Palette.Plasma);
+                case "slow": return (a.upgradeIcons[5], Palette.PlasmaSoft);
+                case "hull": return (a.heart, Palette.Danger);
+                case "shield": return (a.shieldIcon, Palette.Plasma);
+                case "gold": return (a.coin, Palette.Gold);
+                default: return (a.star4, Palette.Xp);
+            }
         }
 
         void Card(RunState run, UpgradeOffer offer, int i)
@@ -615,7 +763,8 @@ namespace PlanetDefender
             }
             card.DOKill(true);
             card.DOPunchScale(Vector3.one * 0.08f, 0.35f, 6, 0.6f).SetUpdate(true);
-            gold.text = UIKit.Num(game.Run.sessionGold) + "  <size=13><color=#93A3CF>" + Loc.T("session_gold") + "</color></size>";
+            reroll.root.gameObject.SetActive(false);
+            if (!crystalMode) gold.text = UIKit.Num(game.Run.sessionGold) + "  <size=13><color=#93A3CF>" + Loc.T("session_gold") + "</color></size>";
             DOVirtual.DelayedCall(0.45f, game.CloseLevelUp, true);
         }
     }
@@ -724,9 +873,10 @@ namespace PlanetDefender
             title = UIKit.Text(column, "Title", Loc.T("game_over"), 30, Palette.Danger, TextAlignmentOptions.Center, true, 3).rectTransform;
             title.Place(new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(390, 36));
             score = UIKit.Text(column, "Score", "0", 48, Palette.Text, TextAlignmentOptions.Center, true);
-            score.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(390, 54));
+            score.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(390, 50));
+            // One line (time · sector · to best), or two when the evacuation line sits above it.
             runLine = UIKit.Text(column, "RunLine", "", 13, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
-            runLine.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -118), new Vector2(370, 20));
+            runLine.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(370, 30));
             runLine.enableAutoSizing = true; runLine.fontSizeMin = 10; runLine.fontSizeMax = 13; runLine.textWrappingMode = TextWrappingModes.NoWrap;
             badge = UIKit.Rect(column, "Badge");
             badge.Place(new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(120, 24));
@@ -801,7 +951,13 @@ namespace PlanetDefender
             if (!settlement.newBest && data.bestScore > run.score) line += "  ·  " + Loc.F("to_best", UIKit.Num(data.bestScore - run.score));
             if (run.IsChallenge) line = Loc.T("challenge_title") + "  ·  " + line;
             // The story's measure of the run: people flown out while the planet held.
-            if (run.evacuated >= 1) line = $"<color={Palette.Tag(Palette.Buy)}>{UIKit.Caps(Loc.F("evacuated", UIKit.People(run.evacuated)))}</color>  ·  " + line;
+            if (run.evacuated >= 1)
+            {
+                string evac = UIKit.Caps(Loc.F("evacuated", UIKit.People(run.evacuated)));
+                if (run.rescued) evac = UIKit.Caps(Loc.T("rescued_line")) + "  ·  " + evac;
+                else if (run.RescueTarget > 0) evac += " (" + Loc.F("percent", Mathf.FloorToInt(run.RescueProgress * 100f)) + ")";
+                line = $"<color={Palette.Tag(Palette.Buy)}>{evac}</color>\n" + line;
+            }
             runLine.text = line;
             var x = game.LastExtras;
             var parts = new System.Collections.Generic.List<string>();

@@ -24,6 +24,9 @@ namespace PlanetDefender
         public string challengeId = "";
         public int bossKills, bossesSeen;
         public double evacuated;
+        public List<string> crystals = new List<string>();
+        public int rerolls;
+        public bool rescued;
     }
 
     // GDD §14 pd_save_v1. JsonUtility cannot hold a null object, so hasSnapshot marks a live runSnapshot.
@@ -32,6 +35,7 @@ namespace PlanetDefender
         public int version = 1;
         public int bankGold;
         public List<string> unlockedPlanets = new List<string> { "earth" };
+        public List<string> savedPlanets = new List<string>();   // planets whose evacuation target was reached in a run
         public string selectedPlanet = "earth";
         public int bestScore;
         public bool bestScorePending;       // a new best that the leaderboard has not accepted yet

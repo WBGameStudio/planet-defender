@@ -37,6 +37,7 @@ namespace PlanetDefender
             UI.Hud.Announce(Loc.T("boss_down"), "+" + UIKit.Num(gold), Palette.Gold);
             UI.Hud.Radio(Loc.T("radio_boss_down"));
             AudioService.Instance?.Play(Sfx.NewBest, 0.8f);
+            QueueCrystal();
             SaveSnapshot();
             PlaygamaBridgeAdapter.Analytics("boss_defeated", new Dictionary<string, object> { { "boss", index + 1 }, { "elapsed", Mathf.RoundToInt(Run.elapsed) }, { "level", Run.level } });
         }

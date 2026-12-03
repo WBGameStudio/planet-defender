@@ -21,7 +21,7 @@ namespace PlanetDefender
         public const bool Available = false;
 #endif
         public const string AdLevelUp = "level_up", AdGameOver = "game_over", AdMainMenu = "main_menu", AdRevive = "revive",
-            AdDoubleGold = "double_gold", AdUpgradeFree = "upgrade_free", AdDailyDouble = "daily_double";
+            AdDoubleGold = "double_gold", AdUpgradeFree = "upgrade_free", AdDailyDouble = "daily_double", AdReroll = "reroll";
 
         static bool gameReadySent, platformPaused, adOpen, focusLost, runStartedBeforeReady;
         public static string Language { get; private set; } = "en";

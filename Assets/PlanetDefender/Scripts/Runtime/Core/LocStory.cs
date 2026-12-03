@@ -2,14 +2,16 @@ using System.Collections.Generic;
 
 namespace PlanetDefender
 {
-    // Strings for roadmap phase 2: the comet story told over the radio, planet briefings, the boss, evolutions and the
-    // evacuation counter. Looked up after the other tables, English as the fallback.
+    // Strings for roadmap phase 2 (the comet story told over the radio, planet briefings, the boss, evolutions, the
+    // evacuation counter) and the UI/UX pass. Looked up after the other tables, English as the fallback.
     public static partial class Loc
     {
         public const int RadioSectorLines = 6;
 
         static readonly Dictionary<string, string> EnStory = new Dictionary<string, string>
         {
+            // UI/UX pass: menu cards, planet card, pause summary, settings footer.
+            {"next_goal","NEXT GOAL"},{"planet_affordable","YOU CAN BUY IT"},{"stat_score","SCORE"},{"stat_time","TIME"},{"stat_sector","SECTOR"},{"stat_gold","GOLD"},{"version","Version {0}"},
             {"radio_label","COMMAND"},
             {"intro_1","Commander, a shattered comet is raining debris on the Solar System."},
             {"intro_2","Your defence satellite is all that stands between it and our cities."},
@@ -48,6 +50,8 @@ namespace PlanetDefender
 
         static readonly Dictionary<string, string> TrStory = new Dictionary<string, string>
         {
+            // UI/UX pass: menu cards, planet card, pause summary, settings footer.
+            {"next_goal","SIRADAKİ HEDEF"},{"planet_affordable","SATIN ALABİLİRSİN"},{"stat_score","PUAN"},{"stat_time","SÜRE"},{"stat_sector","SEKTÖR"},{"stat_gold","ALTIN"},{"version","Sürüm {0}"},
             {"radio_label","KOMUTA"},
             {"intro_1","Komutan, parçalanan bir kuyruklu yıldız Güneş Sistemi'ne enkaz yağdırıyor."},
             {"intro_2","Şehirlerimizle o enkaz arasında yalnızca senin savunma uydun var."},
@@ -86,6 +90,8 @@ namespace PlanetDefender
 
         static readonly Dictionary<string, string> RuStory = new Dictionary<string, string>
         {
+            // UI/UX pass: menu cards, planet card, pause summary, settings footer.
+            {"next_goal","СЛЕДУЮЩАЯ ЦЕЛЬ"},{"planet_affordable","МОЖНО КУПИТЬ"},{"stat_score","СЧЁТ"},{"stat_time","ВРЕМЯ"},{"stat_sector","СЕКТОР"},{"stat_gold","ЗОЛОТО"},{"version","Версия {0}"},
             {"radio_label","ШТАБ"},
             {"intro_1","Командир, распавшаяся комета засыпает Солнечную систему обломками."},
             {"intro_2","Между ними и нашими городами — только ваш спутник обороны."},
@@ -124,6 +130,8 @@ namespace PlanetDefender
 
         static readonly Dictionary<string, string> EsStory = new Dictionary<string, string>
         {
+            // UI/UX pass: menu cards, planet card, pause summary, settings footer.
+            {"next_goal","PRÓXIMO OBJETIVO"},{"planet_affordable","PUEDES COMPRARLO"},{"stat_score","PUNTOS"},{"stat_time","TIEMPO"},{"stat_sector","SECTOR"},{"stat_gold","ORO"},{"version","Versión {0}"},
             {"radio_label","MANDO"},
             {"intro_1","Comandante, un cometa hecho pedazos está lloviendo escombros sobre el Sistema Solar."},
             {"intro_2","Tu satélite de defensa es lo único entre ellos y nuestras ciudades."},

@@ -18,6 +18,7 @@ namespace PlanetDefender
         [Header("UI sprites")]
         public Sprite panel, panelOutline, pill, pillOutline, bar, heart, heartEmpty, coin, pause, gear, lockIcon, arrowLeft, arrowRight,
             musicIcon, soundIcon, trophy, playIcon, shieldIcon;
+        public Sprite planetIcon, labIcon, rankIcon, targetIcon, calendarIcon, checkIcon, dot, vibrateIcon;   // menu cards, navigation, badges, settings
         public Sprite[] upgradeIcons;   // same order as GameConfig.upgrades
         public Sprite[] flags;          // same order as Loc.Languages
 

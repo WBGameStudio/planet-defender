@@ -161,6 +161,43 @@ namespace PlanetDefender
             return parts;
         }
 
+        // A tappable panel (menu cards, navigation tiles): rounded rectangle face with a coloured rim and the same press juice.
+        public static ButtonParts CardButton(Transform parent, string name, Vector2 size, Color fill, Color border, UnityAction onClick)
+        {
+            var root = Rect(parent, name);
+            root.sizeDelta = size;
+            var parts = new ButtonParts { root = root, style = ButtonStyle.Icon, color = fill };
+            var face = Panel(root, "Face", fill, border);
+            face.rectTransform.Stretch();
+            face.raycastTarget = true;
+            parts.face = face;
+            var button = root.gameObject.AddComponent<Button>();
+            button.targetGraphic = face;
+            button.transition = Selectable.Transition.None;
+            var nav = button.navigation; nav.mode = Navigation.Mode.None; button.navigation = nav;
+            if (onClick != null) button.onClick.AddListener(onClick);
+            button.onClick.AddListener(() => AudioService.Instance?.Play(Sfx.UiClick, 0.7f));
+            parts.button = button;
+            parts.juice = root.gameObject.AddComponent<ButtonJuice>();
+            parts.juice.face = face.rectTransform;
+            return parts;
+        }
+
+        // A small dot on a button's corner: "something here is ready". It breathes so it is noticed without the whole
+        // button jumping around.
+        public static RectTransform Badge(RectTransform host, Vector2 offset, Color color)
+        {
+            var badge = Rect(host, "Badge");
+            badge.Place(new Vector2(1, 1), offset, new Vector2(18, 18));
+            var rim = Image(badge, "Rim", Assets.dot, Palette.Void);
+            rim.rectTransform.Stretch();
+            var dot = Image(badge, "Dot", Assets.dot, color);
+            dot.rectTransform.Stretch(3, 3, 3, 3);
+            dot.rectTransform.DOScale(0.8f, 0.7f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
+            badge.gameObject.SetActive(false);
+            return badge;
+        }
+
         static Color Lip(ButtonStyle style, Color color) =>
             style == ButtonStyle.Primary ? Palette.PlasmaLip : style == ButtonStyle.Buy ? Palette.BuyLip : Color.Lerp(color, Color.black, 0.45f);
         static Color LabelColor(ButtonStyle style, Color color) =>
@@ -214,6 +251,30 @@ namespace PlanetDefender
                     displayOk = Assets.titleFont.HasCharacters(Loc.TitleLetters, out _, false, true);
                 }
                 return displayOk;
+            }
+        }
+
+        // Small stand-alone numbers read better in the body font: Orbitron's square zero looks like an empty box there.
+        public static TextMeshProUGUI BodyFont(this TextMeshProUGUI t)
+        {
+            t.font = Assets.font;
+            t.fontStyle = FontStyles.Bold;
+            t.characterSpacing = 0;
+            t.enableAutoSizing = false;
+            return t;
+        }
+
+        // Orbitron's zero carries a diagonal slash that reads as an empty-set sign ("Ø") on a score of 0 or "+0".
+        // The title font is dynamic and its table is cleared for builds, so the swap to the letter O happens at start.
+        public static void PrepareFonts()
+        {
+            var font = Assets != null ? Assets.titleFont : null;
+            if (font == null) return;
+            font.TryAddCharacters("0O", out _);
+            if (font.characterLookupTable.TryGetValue('0', out var zero) && font.characterLookupTable.TryGetValue('O', out var letterO) && zero.glyphIndex != letterO.glyphIndex)
+            {
+                zero.glyphIndex = letterO.glyphIndex;
+                zero.glyph = letterO.glyph;
             }
         }
 

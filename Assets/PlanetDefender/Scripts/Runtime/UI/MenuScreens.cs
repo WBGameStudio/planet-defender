@@ -7,12 +7,66 @@ using UnityEngine.UI;
 namespace PlanetDefender
 {
     // Main menu (design board "Main menu"): the selected planet floats in the world behind the UI.
+    // UI/UX pass: the next goal and the daily challenge are cards (icon, what, progress, reward); the three
+    // destinations are icon tiles with a dot when something there is ready, instead of buttons that jump.
     public sealed class MenuScreen : UIScreen
     {
-        readonly RectTransform bankPill, titleBox, info;
+        readonly RectTransform bankPill, titleBox, info, labBadge, planetsBadge;
         readonly TextMeshProUGUI bank, planetName, best;
-        readonly UIKit.ButtonParts play, continueRun, planets, ranking, settings, language, goals, lab, challenge, trophies;
+        readonly UIKit.ButtonParts play, continueRun, planets, ranking, settings, language, lab, trophies;
+        readonly MenuCard goal, challenge;
         readonly RectTransform grid;
+
+        // A tappable card: accent icon, a small caps label, one line of text, a reward chip and an optional bar.
+        sealed class MenuCard
+        {
+            public UIKit.ButtonParts button;
+            public TextMeshProUGUI label, text, reward;
+            public Image fill;
+            public RectTransform root => button.root;
+        }
+
+        static MenuCard Card(RectTransform parent, string name, Sprite icon, Color accent, UnityEngine.Events.UnityAction onClick, bool bar)
+        {
+            var c = new MenuCard();
+            c.button = UIKit.CardButton(parent, name, new Vector2(342, 58), Palette.Panel.WithAlpha(0.88f), accent.WithAlpha(0.55f), onClick);
+            var face = c.button.face.transform;
+            var iconBg = UIKit.Image(face, "IconBg", UIKit.Assets.panel, accent.WithAlpha(0.16f), true);
+            iconBg.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(40, 40));
+            var img = UIKit.Image(iconBg.transform, "Icon", icon, accent);
+            img.rectTransform.Stretch(9, 9, 9, 9);
+            c.label = UIKit.Text(face, "Label", "", 10, accent, TextAlignmentOptions.Left, true, 1);
+            c.label.rectTransform.Place(new Vector2(0, 1), new Vector2(60, -8), new Vector2(222, 14));
+            c.label.textWrappingMode = TextWrappingModes.NoWrap; c.label.overflowMode = TextOverflowModes.Ellipsis;
+            c.label.enableAutoSizing = true; c.label.fontSizeMin = 8; c.label.fontSizeMax = 10;
+            c.text = UIKit.Text(face, "Text", "", 13, Palette.Text, TextAlignmentOptions.Left, false);
+            c.text.rectTransform.Place(new Vector2(0, 1), new Vector2(60, -23), new Vector2(206, 18));
+            c.text.textWrappingMode = TextWrappingModes.NoWrap; c.text.overflowMode = TextOverflowModes.Ellipsis;
+            c.text.enableAutoSizing = true; c.text.fontSizeMin = 10; c.text.fontSizeMax = 13;
+            c.reward = UIKit.Text(face, "Reward", "", 14, Palette.Gold, TextAlignmentOptions.Right, true);
+            c.reward.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(70, 22));
+            c.reward.textWrappingMode = TextWrappingModes.NoWrap;
+            if (bar)
+            {
+                var track = UIKit.Image(face, "Track", UIKit.Assets.pill, Palette.Deep, true);
+                track.rectTransform.Place(new Vector2(0, 0), new Vector2(60, 9), new Vector2(200, 5));
+                c.fill = UIKit.Image(track.transform, "Fill", UIKit.Assets.pill, accent, true);
+                c.fill.rectTransform.anchorMin = Vector2.zero; c.fill.rectTransform.anchorMax = new Vector2(0, 1); c.fill.rectTransform.pivot = new Vector2(0, 0.5f);
+                c.fill.rectTransform.offsetMin = Vector2.zero; c.fill.rectTransform.offsetMax = Vector2.zero;
+            }
+            return c;
+        }
+
+        static UIKit.ButtonParts Tile(RectTransform parent, string name, string label, Sprite icon, Color accent, UnityEngine.Events.UnityAction onClick)
+        {
+            var t = UIKit.CardButton(parent, name, new Vector2(108, 60), Palette.Panel.WithAlpha(0.9f), Palette.Line, onClick);
+            t.icon = UIKit.Image(t.face.transform, "Icon", icon, accent);
+            t.icon.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 9), new Vector2(24, 24));
+            t.label = UIKit.Text(t.face.transform, "Label", label, 11, Palette.Text, TextAlignmentOptions.Center, true, 2);
+            t.label.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 7), new Vector2(100, 16));
+            t.label.textWrappingMode = TextWrappingModes.NoWrap; t.label.enableAutoSizing = true; t.label.fontSizeMin = 8; t.label.fontSizeMax = 11;
+            return t;
+        }
 
         public MenuScreen(Transform parent, GameManager game) : base(parent, "Menu", game)
         {
@@ -39,29 +93,31 @@ namespace PlanetDefender
             a.enableAutoSizing = true; a.fontSizeMin = 24; a.fontSizeMax = 40;
 
             // The nearest goal, always in sight; tapping it opens the full list.
-            goals = UIKit.Button(column, "Goals", "", ButtonStyle.Outline, Palette.Gold, new Vector2(342, 42), game.OpenGoals, 12);
-            goals.root.Place(new Vector2(0.5f, 1), new Vector2(0, -204), new Vector2(342, 42));
+            goal = Card(column, "Goal", UIKit.Assets.targetIcon, Palette.Gold, game.OpenGoals, true);
+            goal.root.Place(new Vector2(0.5f, 1), new Vector2(0, -206), new Vector2(342, 58));
             // Daily challenge: same seed and rule for everyone today.
-            challenge = UIKit.Button(column, "Challenge", "", ButtonStyle.Outline, Palette.Xp, new Vector2(342, 38), game.PlayChallenge, 12);
-            challenge.root.Place(new Vector2(0.5f, 1), new Vector2(0, -252), new Vector2(342, 38));
+            challenge = Card(column, "Challenge", UIKit.Assets.calendarIcon, Palette.Xp, game.PlayChallenge, false);
+            challenge.root.Place(new Vector2(0.5f, 1), new Vector2(0, -272), new Vector2(342, 58));
 
             info = UIKit.Rect(column, "Info");
-            info.Place(new Vector2(0.5f, 0), new Vector2(0, 196), new Vector2(342, 52));
+            info.Place(new Vector2(0.5f, 0), new Vector2(0, 200), new Vector2(342, 52));
             planetName = UIKit.Text(info, "Planet", "", 13, Palette.TextDim, TextAlignmentOptions.Center, true, 3);
             planetName.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(342, 22));
             best = UIKit.Text(info, "Best", "", 14, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
             best.rectTransform.Place(new Vector2(0.5f, 0), Vector2.zero, new Vector2(342, 24));
 
             play = UIKit.Button(column, "Play", Loc.T("play"), ButtonStyle.Primary, Palette.Plasma, new Vector2(342, 64), game.Play);
-            play.root.Place(new Vector2(0.5f, 0), new Vector2(0, 108), new Vector2(342, 64));
+            play.root.Place(new Vector2(0.5f, 0), new Vector2(0, 112), new Vector2(342, 64));
             continueRun = UIKit.Button(column, "Continue", Loc.T("continue"), ButtonStyle.Buy, Palette.Buy, new Vector2(342, 48), game.ContinueRun);
-            continueRun.root.Place(new Vector2(0.5f, 0), new Vector2(0, 260), new Vector2(342, 48));
+            continueRun.root.Place(new Vector2(0.5f, 0), new Vector2(0, 264), new Vector2(342, 48));
 
             grid = UIKit.Rect(column, "Grid");
-            grid.Place(new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(342, 52));
-            planets = UIKit.Button(grid, "Planets", Loc.T("planets"), ButtonStyle.Outline, Palette.Plasma, new Vector2(110, 52), game.OpenShop);
-            lab = UIKit.Button(grid, "Lab", Loc.T("lab"), ButtonStyle.Outline, Palette.Buy, new Vector2(110, 52), game.OpenLab);
-            ranking = UIKit.Button(grid, "Ranking", Loc.T("ranking"), ButtonStyle.Outline, Palette.Xp, new Vector2(110, 52), game.OpenLeaderboard);
+            grid.Place(new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(342, 60));
+            planets = Tile(grid, "Planets", Loc.T("planets"), UIKit.Assets.planetIcon, Palette.Plasma, game.OpenShop);
+            lab = Tile(grid, "Lab", Loc.T("lab"), UIKit.Assets.labIcon, Palette.Buy, game.OpenLab);
+            ranking = Tile(grid, "Ranking", Loc.T("ranking"), UIKit.Assets.rankIcon, Palette.Xp, game.OpenLeaderboard);
+            planetsBadge = UIKit.Badge(planets.root, new Vector2(4, 4), Palette.Buy);
+            labBadge = UIKit.Badge(lab.root, new Vector2(4, 4), Palette.Buy);
         }
 
         public static RectTransform Pill(Transform parent, out TextMeshProUGUI value)
@@ -82,25 +138,27 @@ namespace PlanetDefender
             var data = SaveService.Data;
             bank.text = UIKit.Num(data.bankGold);
             var mission = MissionService.Closest();
-            goals.root.gameObject.SetActive(mission != null);
-            if (mission != null) goals.SetLabel($"{mission.Title}   {mission.Progress}   +{UIKit.Num(mission.reward)}");
+            goal.root.gameObject.SetActive(mission != null);
+            if (mission != null)
+            {
+                goal.label.text = $"{Loc.T("next_goal")}   <color={Palette.Tag(Palette.TextDim)}>{mission.Progress}</color>";
+                goal.text.text = mission.Title;
+                goal.reward.text = "+" + UIKit.Num(mission.reward);
+                goal.fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(mission.Fraction), 1);
+            }
             var rule = ChallengeService.Today;
             challenge.root.gameObject.SetActive(rule != null);
             if (rule != null)
             {
-                string reward = ChallengeService.RewardPending ? $"   <color={Palette.Tag(Palette.Gold)}>+{UIKit.Num(ChallengeService.Reward)}</color>" : "";
-                string best = ChallengeService.BestToday > 0 ? "   " + Loc.F("challenge_best", UIKit.Num(ChallengeService.BestToday)) : "";
-                challenge.SetLabel($"{Loc.T("challenge_title")}: {Loc.T("rule_" + rule.id + "_name")}{best}{reward}");
+                challenge.label.text = $"{Loc.T("challenge_title")} · {UIKit.Caps(Loc.T("rule_" + rule.id + "_name"))}";
+                challenge.text.text = Loc.T("rule_" + rule.id);
+                challenge.reward.text = ChallengeService.RewardPending ? "+" + UIKit.Num(ChallengeService.Reward)
+                    : ChallengeService.BestToday > 0 ? $"<size=11><color={Palette.Tag(Palette.TextDim)}>{Loc.F("challenge_best", UIKit.Num(ChallengeService.BestToday))}</color></size>" : "";
             }
             bool labReady = false;
             foreach (var r in game.Config.research) labReady |= ResearchService.CanBuy(r.id);
-            lab.juice.transform.DOKill();
-            lab.juice.transform.localScale = Vector3.one;
-            if (labReady) lab.juice.transform.DOScale(1.06f, 0.6f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true).SetDelay(0.3f);
-            bool canBuy = EconomyService.NextPlanet(game.Config) is PlanetConfig next && EconomyService.CanBuy(next);
-            planets.juice.transform.DOKill();
-            planets.juice.transform.localScale = Vector3.one;
-            if (canBuy) planets.juice.transform.DOScale(1.06f, 0.6f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
+            labBadge.gameObject.SetActive(labReady);
+            planetsBadge.gameObject.SetActive(EconomyService.NextPlanet(game.Config) is PlanetConfig next && EconomyService.CanBuy(next));
         }
 
         public void CelebrateBank(int amount)
@@ -118,12 +176,12 @@ namespace PlanetDefender
             best.text = $"{Loc.T("best")}  <color={Palette.Tag(Palette.Text)}>{UIKit.Num(data.bestScore)}</color>";
             bool canContinue = game.HasResumableRun;
             continueRun.root.gameObject.SetActive(canContinue);
-            planets.root.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(110, 52));
-            lab.root.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110, 52));
-            ranking.root.Place(new Vector2(1, 0.5f), Vector2.zero, new Vector2(110, 52));
+            planets.root.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(108, 60));
+            lab.root.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(108, 60));
+            ranking.root.Place(new Vector2(1, 0.5f), Vector2.zero, new Vector2(108, 60));
 
             In(titleBox, 0.05f, 30); In(bankPill, 0f, 10); In(settings.root, 0.02f, 10); In(language.root, 0.04f, 10); In(trophies.root, 0.06f, 10);
-            In(goals.root, 0.08f, 20); In(challenge.root, 0.1f, 20); In(info, 0.12f); In(play.root, 0.16f); In(grid, 0.22f);
+            In(goal.root, 0.08f, 20); In(challenge.root, 0.1f, 20); In(info, 0.12f); In(play.root, 0.16f); In(grid, 0.22f);
             if (canContinue) In(continueRun.root, 0.2f);
             // Idle float runs on the title's children so it never fights the entrance tween on the box itself.
             foreach (RectTransform child in titleBox)
@@ -141,8 +199,6 @@ namespace PlanetDefender
         {
             foreach (RectTransform child in titleBox) child.DOKill();
             play.juice.transform.DOKill(); play.juice.transform.localScale = Vector3.one;
-            planets.juice.transform.DOKill(); planets.juice.transform.localScale = Vector3.one;
-            lab.juice.transform.DOKill(); lab.juice.transform.localScale = Vector3.one;
         }
     }
 
@@ -151,7 +207,8 @@ namespace PlanetDefender
     {
         readonly TextMeshProUGUI bank, title, lives, passive, price, note;
         readonly UIKit.ButtonParts action, left, right, back;
-        readonly RectTransform card, lockBadge, dots;
+        readonly RectTransform card, lockBadge, dots, progress;
+        readonly Image progressFill, selectedCheck;
         readonly List<Image> dotImages = new List<Image>();
         int index;
 
@@ -175,7 +232,7 @@ namespace PlanetDefender
             var lockIcon = UIKit.Image(lockBadge, "Icon", UIKit.Assets.lockIcon, Palette.Text); lockIcon.rectTransform.Stretch(10, 10, 10, 10);
 
             card = UIKit.Panel(column, "Card", Palette.Panel.WithAlpha(0.92f), Palette.Line).rectTransform;
-            card.Place(new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(342, 216));
+            card.Place(new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(342, 226));
             title = UIKit.Text(card, "Name", "", 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(320, 32));
             lives = UIKit.Text(card, "Lives", "", 14, Palette.Danger, TextAlignmentOptions.Center, true, 2);
@@ -183,12 +240,20 @@ namespace PlanetDefender
             passive = UIKit.Text(card, "Passive", "", 15, Palette.Text, TextAlignmentOptions.Center, false);
             passive.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -78), new Vector2(300, 44));
             price = UIKit.Text(card, "Price", "", 13, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
-            price.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -126), new Vector2(320, 20));
+            price.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -124), new Vector2(320, 18));
+            // Locked planets: how far the bank is from the price.
+            progress = UIKit.Image(card, "Progress", UIKit.Assets.pill, Palette.Deep, true).rectTransform;
+            progress.Place(new Vector2(0.5f, 1), new Vector2(0, -147), new Vector2(220, 6));
+            progressFill = UIKit.Image(progress, "Fill", UIKit.Assets.pill, Palette.Gold, true);
+            progressFill.rectTransform.anchorMin = Vector2.zero; progressFill.rectTransform.anchorMax = new Vector2(0, 1); progressFill.rectTransform.pivot = new Vector2(0, 0.5f);
+            progressFill.rectTransform.offsetMin = Vector2.zero; progressFill.rectTransform.offsetMax = Vector2.zero;
             action = UIKit.Button(card, "Action", Loc.T("select"), ButtonStyle.Primary, Palette.Plasma, new Vector2(300, 48), OnAction);
             action.root.Place(new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(300, 48));
+            selectedCheck = UIKit.Image(action.face.transform, "Check", UIKit.Assets.checkIcon, Palette.Buy);
+            selectedCheck.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18, 18));
 
             dots = UIKit.Rect(column, "Dots");
-            dots.Place(new Vector2(0.5f, 0), new Vector2(0, 332), new Vector2(200, 10));
+            dots.Place(new Vector2(0.5f, 0), new Vector2(0, 342), new Vector2(200, 10));
             var h = dots.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.spacing = 8; h.childAlignment = TextAnchor.MiddleCenter; h.childControlWidth = false; h.childControlHeight = false;
             for (int i = 0; i < game.Config.planets.Length; i++)
@@ -240,22 +305,38 @@ namespace PlanetDefender
                 lives.text += $"  ·  <color={Palette.Tag(Palette.Gold)}>{Loc.F("mastery_level", mastery, MasteryService.MaxLevel)}</color>";
             }
             lockBadge.gameObject.SetActive(!owned);
+            progress.gameObject.SetActive(!owned);
+            selectedCheck.gameObject.SetActive(false);
             if (owned)
             {
-                price.text = planet.price == 0 ? Loc.T("free") : "";
+                price.text = "";
                 action.root.gameObject.SetActive(true);
                 action.style = ButtonStyle.Primary; action.color = Palette.Plasma;
                 action.SetLabel(selected ? Loc.T("selected") : Loc.T("select"));
                 action.SetCoin(false);
                 action.SetInteractable(!selected);
+                if (selected)
+                {
+                    // The planet in use: a calm green "selected" with a tick, not a greyed-out button that looks broken.
+                    action.face.color = Palette.Buy.WithAlpha(0.16f);
+                    if (action.lip) action.lip.color = Palette.Buy.WithAlpha(0.08f);
+                    action.label.color = Palette.Buy;
+                    selectedCheck.gameObject.SetActive(true);
+                    action.label.ForceMeshUpdate();
+                    selectedCheck.rectTransform.anchoredPosition = new Vector2(-(action.label.preferredWidth * 0.5f + 16), 0);
+                }
             }
             else
             {
-                price.text = Loc.T("locked");
+                bool affordable = data.bankGold >= planet.price;
+                price.text = affordable ? $"<color={Palette.Tag(Palette.Buy)}>{Loc.T("planet_affordable")}</color>"
+                    : $"<color={Palette.Tag(Palette.Gold)}>{UIKit.Num(data.bankGold)}</color> / {UIKit.Num(planet.price)}";
+                progressFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(data.bankGold / (float)Mathf.Max(1, planet.price)), 1);
+                progressFill.color = affordable ? Palette.Buy : Palette.Gold;
                 action.style = ButtonStyle.Buy; action.color = Palette.Buy;
                 action.SetLabel($"{Loc.T("buy")}  {UIKit.Num(planet.price)}");
                 action.SetCoin(true);
-                action.SetInteractable(data.bankGold >= planet.price);
+                action.SetInteractable(affordable);
             }
             for (int i = 0; i < dotImages.Count; i++)
             {

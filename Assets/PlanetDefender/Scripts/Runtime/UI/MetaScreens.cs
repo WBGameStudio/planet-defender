@@ -195,7 +195,7 @@ namespace PlanetDefender
     {
         readonly RectTransform card;
         readonly TextMeshProUGUI title, amount, body;
-        readonly UIKit.ButtonParts claim, watch;
+        readonly UIKit.ButtonParts claim, claimSolid, watch;
         Action<bool> onClaim;
         bool busy;
 
@@ -212,6 +212,8 @@ namespace PlanetDefender
             watch.root.Place(new Vector2(0.5f, 0), new Vector2(0, 82), new Vector2(302, 56));
             claim = UIKit.Button(card, "Claim", Loc.T("daily_claim"), ButtonStyle.Outline, Palette.Plasma, new Vector2(302, 50), () => Close(false));
             claim.root.Place(new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(302, 50));
+            claimSolid = UIKit.Button(card, "ClaimSolid", Loc.T("daily_claim"), ButtonStyle.Primary, Palette.Plasma, new Vector2(302, 58), () => Close(false), 18);
+            claimSolid.root.Place(new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(302, 58));
         }
 
         public void Open(string heading, int gold, string text, bool canDouble, Action<bool> claimed)
@@ -223,7 +225,9 @@ namespace PlanetDefender
             amount.text = "+" + UIKit.Num(gold);
             body.text = text;
             watch.root.gameObject.SetActive(canDouble);
-            card.sizeDelta = new Vector2(350, canDouble ? 330 : 262);
+            claim.root.gameObject.SetActive(canDouble);
+            claimSolid.root.gameObject.SetActive(!canDouble);
+            card.sizeDelta = new Vector2(350, canDouble ? 330 : 270);
             watch.SetLabel(Loc.T("reward_double"));
             watch.SetInteractable(true);
             In(card, 0f, 40, 0.9f);

@@ -40,6 +40,7 @@ namespace PlanetDefender
             this.game = game;
             cam = camera;
             UIKit.Assets = game.Assets;
+            UIKit.PrepareFonts();
             canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = camera;

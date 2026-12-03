@@ -145,10 +145,15 @@ namespace PlanetDefender
         }
     }
 
-    // Music / sound / language. Shown from the main menu and from the pause screen.
+    // Music / sound / vibration / language. Shown from the main menu and from the pause screen.
+    // UI/UX pass: on/off settings are rows with a switch on the right, not buttons whose label says "ON".
     public sealed class SettingsScreen : UIScreen
     {
-        readonly UIKit.ButtonParts music, sound, haptics, language, removeAds, restore, privacy, signIn;
+        sealed class SwitchRow { public UIKit.ButtonParts button; public RectTransform knob; public Image track; public bool shown, on; }
+
+        readonly SwitchRow music, sound, haptics;
+        readonly UIKit.ButtonParts language, removeAds, restore, privacy, signIn;
+        readonly TextMeshProUGUI languageValue;
         readonly Image languageFlag;
         readonly RectTransform card;
         System.Action onClose;
@@ -157,13 +162,25 @@ namespace PlanetDefender
         {
             bool vibration = HapticsService.Supported, store = StoreService.Supported, social = SocialService.Supported;
             int extra = (store ? 2 : 0) + (social ? 1 : 0) + (MobileAdsService.PrivacyOptionsRequired ? 1 : 0);
-            card = Modal(column, (vibration ? 478 : 410) + extra * 62);
+            card = Modal(column, (vibration ? 444 : 376) + extra * 62);
             var title = UIKit.Text(card, "Title", Loc.T("settings"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(320, 36));
-            music = Row("Music", -86, () => { var a = AudioService.Instance; a.MusicMuted = !a.MusicMuted; Refresh(); });
-            sound = Row("Sound", -154, () => { var a = AudioService.Instance; a.SfxMuted = !a.SfxMuted; Refresh(); });
-            if (vibration) haptics = Row("Haptics", -222, () => { HapticsService.Enabled = !HapticsService.Enabled; Refresh(); });
-            language = Row("Language", vibration ? -290 : -222, game.OpenLanguage);
+            music = Row("Music", -86, UIKit.Assets.musicIcon, Loc.T("music"), () => { var a = AudioService.Instance; a.MusicMuted = !a.MusicMuted; Refresh(); });
+            sound = Row("Sound", -154, UIKit.Assets.soundIcon, Loc.T("sfx"), () => { var a = AudioService.Instance; a.SfxMuted = !a.SfxMuted; Refresh(); });
+            if (vibration) haptics = Row("Haptics", -222, UIKit.Assets.vibrateIcon, Loc.T("vibration"), () => { HapticsService.Enabled = !HapticsService.Enabled; HapticsService.Play(Haptic.Medium); Refresh(); });
+
+            language = UIKit.CardButton(card, "Language", new Vector2(302, 56), Palette.Panel, Palette.Line, game.OpenLanguage);
+            language.root.Place(new Vector2(0.5f, 1), new Vector2(0, vibration ? -290 : -222), new Vector2(302, 56));
+            languageFlag = UIKit.Image(language.face.transform, "Flag", UIKit.Assets.flags[0], Color.white);
+            languageFlag.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(30, 20));
+            var languageLabel = UIKit.Text(language.face.transform, "Label", Loc.T("language"), 14, Palette.Text, TextAlignmentOptions.Left, true, 2);
+            languageLabel.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(56, 0), new Vector2(130, 24));
+            languageLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            languageValue = UIKit.Text(language.face.transform, "Value", "", 13, Palette.Plasma, TextAlignmentOptions.Right, true, 1);
+            languageValue.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-40, 0), new Vector2(120, 24));
+            var chevron = UIKit.Image(language.face.transform, "Chevron", UIKit.Assets.arrowRight, Palette.TextDim);
+            chevron.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(18, 18));
+
             float y = vibration ? -358 : -290;
             if (store)
             {
@@ -172,18 +189,45 @@ namespace PlanetDefender
             }
             if (social) signIn = SmallRow("SignIn", ref y, SocialService.SignInManually, Palette.Plasma);
             if (MobileAdsService.PrivacyOptionsRequired) privacy = SmallRow("Privacy", ref y, MobileAdsService.ShowPrivacyOptions, Palette.TextDim);
-            languageFlag = UIKit.Image(language.face.transform, "Flag", UIKit.Assets.flags[0], Color.white);
-            languageFlag.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(36, 24));
-            language.label.rectTransform.Stretch(60, 16, 0, 0);
             var back = UIKit.Button(card, "Back", Loc.T("back"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(302, 52), () => { Hide(); onClose?.Invoke(); });
-            back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(302, 52));
+            back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(302, 52));
+            var version = UIKit.Text(card, "Version", Loc.F("version", Application.version), 10, Palette.TextDim.WithAlpha(0.7f), TextAlignmentOptions.Center, false, 1);
+            version.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(300, 16));
         }
 
-        UIKit.ButtonParts Row(string name, float y, UnityEngine.Events.UnityAction toggle)
+        SwitchRow Row(string name, float y, Sprite icon, string text, UnityEngine.Events.UnityAction toggle)
         {
-            var b = UIKit.Button(card, name, "", ButtonStyle.Outline, Palette.Plasma, new Vector2(302, 56), toggle, 15);
-            b.root.Place(new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(302, 56));
-            return b;
+            var row = new SwitchRow();
+            row.button = UIKit.CardButton(card, name, new Vector2(302, 56), Palette.Panel, Palette.Line, toggle);
+            row.button.root.Place(new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(302, 56));
+            var face = row.button.face.transform;
+            var img = UIKit.Image(face, "Icon", icon, Palette.Plasma);
+            img.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(17, 0), new Vector2(24, 24));
+            var label = UIKit.Text(face, "Label", text, 14, Palette.Text, TextAlignmentOptions.Left, true, 2);
+            label.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(56, 0), new Vector2(160, 24));
+            label.textWrappingMode = TextWrappingModes.NoWrap; label.enableAutoSizing = true; label.fontSizeMin = 10; label.fontSizeMax = 14;
+            row.track = UIKit.Image(face, "Track", UIKit.Assets.pill, Palette.Line, true);
+            row.track.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(54, 30));
+            var knob = UIKit.Image(row.track.transform, "Knob", UIKit.Assets.dot, Color.white);
+            row.knob = knob.rectTransform;
+            row.knob.Place(new Vector2(0, 0.5f), new Vector2(4, 0), new Vector2(22, 22));
+            return row;
+        }
+
+        static void SetSwitch(SwitchRow row, bool on)
+        {
+            if (row == null) return;
+            bool animate = row.shown && row.on != on;
+            row.on = on; row.shown = true;
+            float x = on ? 54 - 22 - 4 : 4;
+            Color track = on ? Palette.Buy : Palette.Line;
+            row.knob.DOKill(); row.track.DOKill();
+            if (animate)
+            {
+                row.knob.DOAnchorPosX(x, 0.18f).SetEase(Ease.OutBack, 1.6f).SetUpdate(true);
+                row.track.DOColor(track, 0.18f).SetUpdate(true);
+            }
+            else { row.knob.anchoredPosition = new Vector2(x, 0); row.track.color = track; }
         }
 
         UIKit.ButtonParts SmallRow(string name, ref float y, UnityEngine.Events.UnityAction action, Color color)
@@ -209,15 +253,20 @@ namespace PlanetDefender
             if (signIn != null) { signIn.SetLabel(SocialService.SignedIn ? Loc.T("signed_in") : Loc.T(Application.platform == RuntimePlatform.IPhonePlayer ? "sign_in_gc" : "sign_in_gpg")); signIn.SetInteractable(!SocialService.SignedIn); }
             if (privacy != null) privacy.SetLabel(Loc.T("privacy"));
         }
-        protected override void OnShow() { Refresh(); In(card, 0f, 40, 0.9f); }
+        protected override void OnShow()
+        {
+            foreach (var row in new[] { music, sound, haptics }) if (row != null) row.shown = false;
+            Refresh();
+            In(card, 0f, 40, 0.9f);
+        }
 
         void Refresh()
         {
             var a = AudioService.Instance;
-            music.SetLabel($"{Loc.T("music")}   {(a.MusicMuted ? Loc.T("off") : Loc.T("on"))}");
-            sound.SetLabel($"{Loc.T("sfx")}   {(a.SfxMuted ? Loc.T("off") : Loc.T("on"))}");
-            haptics?.SetLabel($"{Loc.T("vibration")}   {(HapticsService.Enabled ? Loc.T("on") : Loc.T("off"))}");
-            language.SetLabel($"{Loc.T("language")}   {Loc.NativeNames[Mathf.Max(0, Loc.LanguageIndex)].ToUpperInvariant()}");
+            SetSwitch(music, !a.MusicMuted);
+            SetSwitch(sound, !a.SfxMuted);
+            SetSwitch(haptics, HapticsService.Enabled);
+            languageValue.text = Loc.NativeNames[Mathf.Max(0, Loc.LanguageIndex)].ToUpperInvariant();
             languageFlag.sprite = UIKit.Assets.flags[Mathf.Max(0, Loc.LanguageIndex)];
             if (restore != null) restore.SetLabel(Loc.T("restore"));
             RefreshRows();

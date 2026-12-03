@@ -144,6 +144,7 @@ namespace PlanetDefender.EditorTools
             Save(Paint(128, 128, p => Union(Circle(p, Vector2.zero, 20), Subtract(Ring(p, Vector2.zero, 46, 7), Circle(p, new Vector2(33, 33), 16)), Circle(p, new Vector2(33, 33), 11))), G("up_orbital_drone"));
             Save(Paint(128, 128, p => Union(Box(p, new Vector2(10, 0), new Vector2(50, 7), 7), Polygon(p, new Vector2(-58, 0), new Vector2(-36, 22), new Vector2(-14, 0), new Vector2(-36, -22)))), G("up_laser_beam"));
 
+            PaintUiIcons();
             BuildFlags();
             BuildUranusMap();
             AssetDatabase.Refresh();
@@ -152,6 +153,7 @@ namespace PlanetDefender.EditorTools
                          "arrow_left", "arrow_right", "music", "sound", "trophy", "play", "shield_icon",
                          "up_rapid_fire", "up_double_shot", "up_piercing", "up_damage_boost", "up_explosion", "up_freeze_pulse", "up_orbital_drone", "up_laser_beam" })
                 Import(G(name), true, default, WorldPpu(name));
+            foreach (var name in UiIconNames) Import(G(name), true, default, 100);
             foreach (var name in new[] { "panel", "panel_outline", "pill", "pill_outline" }) Import(G(name), true, new Vector4(20, 20, 20, 20), 100);
             foreach (var code in Loc.Languages) Import(G("flag_" + code), true, default, 100);
 
@@ -171,6 +173,59 @@ namespace PlanetDefender.EditorTools
                 imp.textureCompression = TextureImporterCompression.Compressed;
                 imp.SaveAndReimport();
             }
+        }
+
+        // Menu card and navigation icons (UI/UX pass), drawn at 128 px like the other UI icons.
+        static readonly string[] UiIconNames = { "icon_planet", "icon_lab", "icon_rank", "icon_target", "icon_calendar", "icon_check", "icon_dot", "icon_vibrate" };
+
+        static void PaintUiIcons()
+        {
+            Directory.CreateDirectory(Gen);
+            // Ringed planet: the ring shows only outside the globe, tilted.
+            Save(Paint(128, 128, p =>
+            {
+                float a = -22f * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+                var q = new Vector2(p.x * c - p.y * s, (p.x * s + p.y * c) * 3.2f);
+                float ring = Ring(q, Vector2.zero, 54, 9);
+                return Union(Circle(p, Vector2.zero, 28), Subtract(ring, Circle(p, Vector2.zero, 36)));
+            }), G("icon_planet"));
+            // Flask: neck, conical body, a bubble cut out.
+            Save(Paint(128, 128, p => Subtract(Union(Box(p, new Vector2(0, 36), new Vector2(11, 20), 3), Box(p, new Vector2(0, 54), new Vector2(18, 5), 3),
+                Polygon(p, new Vector2(-12, 24), new Vector2(12, 24), new Vector2(44, -40), new Vector2(38, -50), new Vector2(-38, -50), new Vector2(-44, -40))),
+                Circle(p, new Vector2(-8, -24), 8))), G("icon_lab"));
+            // Podium: three bars of different heights on one base line.
+            Save(Paint(128, 128, p => Union(Box(p, new Vector2(-36, -22), new Vector2(15, 28), 4), Box(p, new Vector2(0, -4), new Vector2(15, 46), 4),
+                Box(p, new Vector2(36, -32), new Vector2(15, 18), 4))), G("icon_rank"));
+            // Target: two rings and a bullseye.
+            Save(Paint(128, 128, p => Union(Ring(p, Vector2.zero, 46, 10), Ring(p, Vector2.zero, 24, 10), Circle(p, Vector2.zero, 8))), G("icon_target"));
+            // Calendar: frame, header band, binder tabs, one marked day.
+            Save(Paint(128, 128, p => Union(Subtract(Box(p, new Vector2(0, -6), new Vector2(48, 44), 9), Box(p, new Vector2(0, -16), new Vector2(38, 24), 3)),
+                Box(p, new Vector2(-20, 44), new Vector2(6, 12), 3), Box(p, new Vector2(20, 44), new Vector2(6, 12), 3), Box(p, new Vector2(-14, -16), new Vector2(10, 10), 2))), G("icon_calendar"));
+            Save(Paint(128, 128, p => Polyline(p, 16, new Vector2(-38, 2), new Vector2(-10, -26), new Vector2(40, 28))), G("icon_check"));
+            Save(Paint(128, 128, p => Circle(p, Vector2.zero, 58)), G("icon_dot"));
+            // Phone with two buzz arcs on its sides.
+            Save(Paint(128, 128, p => Union(Subtract(Box(p, Vector2.zero, new Vector2(22, 40), 8), Box(p, new Vector2(0, 2), new Vector2(13, 28), 3)),
+                Subtract(Ring(p, Vector2.zero, 50, 8), Box(p, Vector2.zero, new Vector2(36, 80))))), G("icon_vibrate"));
+        }
+
+        [MenuItem("Planet Defender/Rebuild UI Icons")]
+        public static void BuildUiIcons()
+        {
+            PaintUiIcons();
+            AssetDatabase.Refresh();
+            foreach (var name in UiIconNames) Import(G(name), true, default, 100);
+            var a = AssetDatabase.LoadAssetAtPath<GameAssets>(Root + "/Resources/GameAssets.asset");
+            if (a == null) return;
+            AssignUiIcons(a);
+            EditorUtility.SetDirty(a);
+            AssetDatabase.SaveAssets();
+            Debug.Log("PD_UI_ICONS built");
+        }
+
+        static void AssignUiIcons(GameAssets a)
+        {
+            a.planetIcon = S("icon_planet"); a.labIcon = S("icon_lab"); a.rankIcon = S("icon_rank");
+            a.targetIcon = S("icon_target"); a.calendarIcon = S("icon_calendar"); a.checkIcon = S("icon_check"); a.dot = S("icon_dot"); a.vibrateIcon = S("icon_vibrate");
         }
 
         // World sprites are exactly one unit across so code scales them by world size; UI icons keep 100 ppu.
@@ -846,6 +901,7 @@ namespace PlanetDefender.EditorTools
             a.heart = S("heart"); a.heartEmpty = S("heart_empty"); a.coin = S("coin"); a.pause = S("pause"); a.gear = S("gear"); a.lockIcon = S("lock");
             a.arrowLeft = S("arrow_left"); a.arrowRight = S("arrow_right"); a.musicIcon = S("music"); a.soundIcon = S("sound"); a.trophy = S("trophy");
             a.playIcon = S("play"); a.shieldIcon = S("shield_icon");
+            AssignUiIcons(a);
             var flags = new List<Sprite>();
             foreach (var code in Loc.Languages) flags.Add(S("flag_" + code));
             a.flags = flags.ToArray();

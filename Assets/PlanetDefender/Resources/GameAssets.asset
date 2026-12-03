@@ -50,6 +50,14 @@ MonoBehaviour:
   trophy: {fileID: 21300000, guid: c367a59f0948242e49e8e61eaa3b593f, type: 3}
   playIcon: {fileID: 21300000, guid: 387c701ac6b814f7497a4e2d73103a9b, type: 3}
   shieldIcon: {fileID: 21300000, guid: ee4862cadba2b4c13a3f95956d430d12, type: 3}
+  planetIcon: {fileID: 21300000, guid: c3a3dec7f61234f9dbbd06d7f032097f, type: 3}
+  labIcon: {fileID: 21300000, guid: 5a886dc085e9c4b94a707189ee7b6cae, type: 3}
+  rankIcon: {fileID: 21300000, guid: a641ff8f232a54d26978b9658a6cdc7d, type: 3}
+  targetIcon: {fileID: 21300000, guid: 3c155e24366454203aac32adfdf71de2, type: 3}
+  calendarIcon: {fileID: 21300000, guid: 6b4dd90481c2a49b089c04ff26a1f350, type: 3}
+  checkIcon: {fileID: 21300000, guid: 7cc5cf27876ef4d7b99195d94c883c45, type: 3}
+  dot: {fileID: 21300000, guid: 424376bc76a9e4d63b867aa77113171c, type: 3}
+  vibrateIcon: {fileID: 21300000, guid: 36d60b2bfadb844039e3585d79b98f87, type: 3}
   upgradeIcons:
   - {fileID: 21300000, guid: 19ff4ab1f2c724666a226ec2079efd42, type: 3}
   - {fileID: 21300000, guid: b046f2b878d4a43b989d364a3d4abecb, type: 3}

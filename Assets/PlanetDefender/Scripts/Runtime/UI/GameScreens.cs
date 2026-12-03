@@ -620,51 +620,86 @@ namespace PlanetDefender
         }
     }
 
+    // Pause: a card with where the run stands (score, time, sector, gold) above the three choices.
     public sealed class PauseScreen : UIScreen
     {
+        readonly RectTransform card;
+        readonly TextMeshProUGUI score, time, sector, gold;
+
         public PauseScreen(Transform parent, GameManager game) : base(parent, "Pause", game, true, 0.88f)
         {
-            var title = UIKit.Text(column, "Title", Loc.T("pause"), 30, Palette.Text, TextAlignmentOptions.Center, true, 5);
-            title.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(390, 40));
-            var resume = UIKit.Button(column, "Resume", Loc.T("resume"), ButtonStyle.Primary, Palette.Plasma, new Vector2(300, 62), game.Resume);
-            resume.root.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 60), new Vector2(300, 62));
-            var settings = UIKit.Button(column, "Settings", Loc.T("settings"), ButtonStyle.Outline, Palette.Plasma, new Vector2(300, 52), game.OpenSettings);
-            settings.root.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(300, 52));
-            var end = UIKit.Button(column, "EndRun", Loc.T("end_run"), ButtonStyle.Outline, Palette.Danger, new Vector2(300, 52), game.EndRunFromPause);
-            end.root.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -88), new Vector2(300, 52));
-            var note = UIKit.Text(column, "Note", Loc.T("settle_note"), 12, Palette.TextDim, TextAlignmentOptions.Center, false);
-            note.rectTransform.Place(new Vector2(0.5f, 0.5f), new Vector2(0, -136), new Vector2(300, 36));
-            items = new[] { title.rectTransform, resume.root, settings.root, end.root };
+            card = Modal(column, 384);
+            var title = UIKit.Text(card, "Title", Loc.T("pause"), 28, Palette.Text, TextAlignmentOptions.Center, true, 5);
+            title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(320, 38));
+            var stats = UIKit.Panel(card, "Stats", Palette.Panel, Palette.Line).rectTransform;
+            stats.Place(new Vector2(0.5f, 1), new Vector2(0, -74), new Vector2(302, 58));
+            score = Stat(stats, 0, Loc.T("stat_score"), Palette.Text);
+            time = Stat(stats, 1, Loc.T("stat_time"), Palette.Text);
+            sector = Stat(stats, 2, Loc.T("stat_sector"), Palette.PlasmaSoft);
+            gold = Stat(stats, 3, Loc.T("stat_gold"), Palette.Gold);
+            var resume = UIKit.Button(card, "Resume", Loc.T("resume"), ButtonStyle.Primary, Palette.Plasma, new Vector2(302, 62), game.Resume);
+            resume.root.Place(new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(302, 62));
+            var settings = UIKit.Button(card, "Settings", Loc.T("settings"), ButtonStyle.Outline, Palette.Plasma, new Vector2(302, 50), game.OpenSettings);
+            settings.root.Place(new Vector2(0.5f, 1), new Vector2(0, -226), new Vector2(302, 50));
+            var end = UIKit.Button(card, "EndRun", Loc.T("end_run"), ButtonStyle.Outline, Palette.Danger, new Vector2(302, 50), game.EndRunFromPause);
+            end.root.Place(new Vector2(0.5f, 1), new Vector2(0, -288), new Vector2(302, 50));
+            var note = UIKit.Text(card, "Note", Loc.T("settle_note"), 11, Palette.TextDim, TextAlignmentOptions.Center, false);
+            note.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(300, 30));
         }
-        readonly RectTransform[] items;
-        protected override void OnShow() { for (int i = 0; i < items.Length; i++) In(items[i], i * 0.04f, 24); }
+
+        static TextMeshProUGUI Stat(RectTransform parent, int i, string label, Color color)
+        {
+            var cell = UIKit.Rect(parent, label);
+            cell.anchorMin = new Vector2(i / 4f, 0); cell.anchorMax = new Vector2((i + 1) / 4f, 1);
+            cell.offsetMin = new Vector2(2, 6); cell.offsetMax = new Vector2(-2, -6);
+            var l = UIKit.Text(cell, "Label", label, 9, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
+            l.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(72, 14));
+            l.textWrappingMode = TextWrappingModes.NoWrap; l.enableAutoSizing = true; l.fontSizeMin = 7; l.fontSizeMax = 9;
+            var v = UIKit.Text(cell, "Value", "0", 16, color, TextAlignmentOptions.Center, true);
+            v.rectTransform.Place(new Vector2(0.5f, 0), Vector2.zero, new Vector2(72, 24));
+            v.textWrappingMode = TextWrappingModes.NoWrap; v.enableAutoSizing = true; v.fontSizeMin = 10; v.fontSizeMax = 16;
+            return v;
+        }
+
+        protected override void OnShow()
+        {
+            var run = game.Run;
+            if (run != null)
+            {
+                score.text = UIKit.Num(run.score);
+                time.text = UIKit.Clock(Mathf.FloorToInt(run.elapsed));
+                sector.text = (run.sectorsPassed + 1).ToString();
+                gold.text = UIKit.Num(run.sessionGold);
+            }
+            In(card, 0f, 30, 0.9f);
+        }
     }
 
     // Revive (GDD §10.2): offered once per run, only when rewarded ads are supported; End Run is always free.
     public sealed class ReviveScreen : UIScreen
     {
         readonly UIKit.ButtonParts watch, end;
-        readonly RectTransform box;
+        readonly RectTransform card;
         readonly TextMeshProUGUI status;
         public ReviveScreen(Transform parent, GameManager game) : base(parent, "Revive", game, true, 0.85f)
         {
-            box = UIKit.Rect(column, "Box");
-            box.Place(new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(342, 330));
-            var heart = UIKit.Image(box, "Heart", UIKit.Assets.heart, Palette.Danger);
-            heart.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(72, 72));
+            card = Modal(column, 372);
+            card.anchoredPosition = new Vector2(0, 30);
+            var heart = UIKit.Image(card, "Heart", UIKit.Assets.heart, Palette.Danger);
+            heart.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(64, 64));
             heart.rectTransform.DOScale(1.12f, 0.5f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true);
-            var title = UIKit.Text(box, "Title", Loc.T("revive_title"), 26, Palette.Danger, TextAlignmentOptions.Center, true, 3);
-            title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -86), new Vector2(342, 36));
-            var body = UIKit.Text(box, "Body", Loc.T("revive_body"), 15, Palette.TextDim, TextAlignmentOptions.Center, false);
-            body.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -126), new Vector2(320, 50));
-            watch = UIKit.Button(box, "Watch", Loc.T("watch_ad"), ButtonStyle.Buy, Palette.Buy, new Vector2(342, 62), game.WatchRevive, 17);
-            watch.root.Place(new Vector2(0.5f, 0), new Vector2(0, 70), new Vector2(342, 62));
-            end = UIKit.Button(box, "End", Loc.T("no_thanks"), ButtonStyle.Outline, Palette.TextDim, new Vector2(342, 50), game.DeclineRevive);
-            end.root.Place(new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(342, 50));
-            status = UIKit.Text(box, "Status", "", 12, Palette.Gold, TextAlignmentOptions.Center, false);
-            status.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 136), new Vector2(342, 20));
+            var title = UIKit.Text(card, "Title", Loc.T("revive_title"), 26, Palette.Danger, TextAlignmentOptions.Center, true, 3);
+            title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(320, 36));
+            var body = UIKit.Text(card, "Body", Loc.T("revive_body"), 14, Palette.TextDim, TextAlignmentOptions.Center, false);
+            body.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -136), new Vector2(300, 46));
+            watch = UIKit.Button(card, "Watch", Loc.T("watch_ad"), ButtonStyle.Buy, Palette.Buy, new Vector2(302, 62), game.WatchRevive, 17);
+            watch.root.Place(new Vector2(0.5f, 0), new Vector2(0, 88), new Vector2(302, 62));
+            end = UIKit.Button(card, "End", Loc.T("no_thanks"), ButtonStyle.Outline, Palette.TextDim, new Vector2(302, 50), game.DeclineRevive);
+            end.root.Place(new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(302, 50));
+            status = UIKit.Text(card, "Status", "", 12, Palette.Gold, TextAlignmentOptions.Center, false);
+            status.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 156), new Vector2(300, 20));
         }
-        protected override void OnShow() { status.text = ""; In(box, 0.05f, 50, 0.8f); watch.juice.transform.DOScale(1.04f, 0.6f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true).SetDelay(0.5f); }
+        protected override void OnShow() { status.text = ""; In(card, 0.05f, 50, 0.8f); watch.juice.transform.DOScale(1.04f, 0.6f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true).SetDelay(0.5f); }
         protected override void OnHide() { watch.juice.transform.DOKill(); watch.juice.transform.localScale = Vector3.one; }
         public void SetBusy(bool busy)
         {
@@ -743,7 +778,7 @@ namespace PlanetDefender
             cell.offsetMin = new Vector2(18, 4); cell.offsetMax = new Vector2(-8, -6);
             var l = UIKit.Text(cell, "Label", label, 12, Palette.TextDim, TextAlignmentOptions.TopLeft, false);
             l.rectTransform.Place(new Vector2(0, 1), Vector2.zero, new Vector2(150, 18));
-            var v = UIKit.Text(cell, "Value", "0", 20, color, TextAlignmentOptions.TopLeft, true);
+            var v = UIKit.Text(cell, "Value", "0", 20, color, TextAlignmentOptions.TopLeft, true).BodyFont();
             v.rectTransform.Place(new Vector2(0, 1), new Vector2(0, -20), new Vector2(150, 28));
             return v;
         }
@@ -988,8 +1023,8 @@ namespace PlanetDefender
     {
         readonly RectTransform card;
         readonly TextMeshProUGUI day, amount, tomorrow;
-        readonly UIKit.ButtonParts claim, watch;
-        readonly List<(Image bg, TextMeshProUGUI text)> cells = new List<(Image, TextMeshProUGUI)>();
+        readonly UIKit.ButtonParts claim, claimSolid, watch;
+        readonly List<(Image bg, TextMeshProUGUI text, Image check)> cells = new List<(Image, TextMeshProUGUI, Image)>();
 
         public DailyScreen(Transform parent, GameManager game) : base(parent, "Daily", game, true, 0.94f)
         {
@@ -1010,7 +1045,9 @@ namespace PlanetDefender
                 var text = UIKit.Text(bg.transform, "Text", "", 11, Palette.TextDim, TextAlignmentOptions.Center, true);
                 text.rectTransform.Stretch(2, 2, 0, 0);
                 text.enableAutoSizing = true; text.fontSizeMin = 8; text.fontSizeMax = 12; text.textWrappingMode = TextWrappingModes.NoWrap;
-                cells.Add((bg, text));
+                var check = UIKit.Image(bg.transform, "Check", UIKit.Assets.checkIcon, Palette.Buy);
+                check.rectTransform.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(20, 20));
+                cells.Add((bg, text, check));
             }
             tomorrow = UIKit.Text(card, "Tomorrow", "", 13, Palette.TextDim, TextAlignmentOptions.Center, false);
             tomorrow.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -196), new Vector2(330, 22));
@@ -1018,9 +1055,12 @@ namespace PlanetDefender
             watch.root.Place(new Vector2(0.5f, 0), new Vector2(0, 84), new Vector2(302, 58));
             claim = UIKit.Button(card, "Claim", Loc.T("daily_claim"), ButtonStyle.Outline, Palette.Plasma, new Vector2(302, 52), game.ClaimDaily);
             claim.root.Place(new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(302, 52));
+            // Without an ad offer, Claim is the only action: a full primary button, and the card closes up around it.
+            claimSolid = UIKit.Button(card, "ClaimSolid", Loc.T("daily_claim"), ButtonStyle.Primary, Palette.Plasma, new Vector2(302, 58), game.ClaimDaily, 18);
+            claimSolid.root.Place(new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(302, 58));
         }
 
-        public UnityEngine.UI.Button ClaimButton => claim.button;
+        public UnityEngine.UI.Button ClaimButton => claim.root.gameObject.activeSelf ? claim.button : claimSolid.button;
 
         protected override void OnShow()
         {
@@ -1033,9 +1073,16 @@ namespace PlanetDefender
             {
                 cells[i].text.text = UIKit.Num(game.Config.daily.rewards[i % game.Config.daily.rewards.Length]);
                 cells[i].bg.color = i == position ? Palette.Gold : i < position ? Palette.Deep : Palette.Panel;
-                cells[i].text.color = i == position ? Palette.Void : i < position ? Palette.Line : Palette.TextDim;
+                cells[i].text.color = i == position ? Palette.Void : Palette.TextDim;
+                // Days already collected this week show a tick instead of their amount.
+                cells[i].text.gameObject.SetActive(i >= position);
+                cells[i].check.gameObject.SetActive(i < position);
             }
-            watch.root.gameObject.SetActive(game.RewardedAvailable);
+            bool ad = game.RewardedAvailable;
+            watch.root.gameObject.SetActive(ad);
+            claim.root.gameObject.SetActive(ad);
+            claimSolid.root.gameObject.SetActive(!ad);
+            card.sizeDelta = new Vector2(350, ad ? 374 : 314);
             watch.SetLabel(Loc.T("daily_double"));
             In(card, 0f, 40, 0.9f);
         }

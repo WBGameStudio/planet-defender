@@ -204,6 +204,13 @@ namespace PlanetDefender.EditorTools
             fa.TryAddCharacters(" !\"#%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz·×ÁÉÍÓÚÑÜáéíóúñüÇÖçö", out _);
             if (fallback != null) fa.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
             fa.boldSpacing = 2f;   // titles set no synthetic bold on it, but keep it narrow if one ever does
+            // Orbitron's zero carries a diagonal slash that reads as an empty-set sign on scores like "0" or "+0";
+            // numbers use the letter O's glyph instead.
+            if (fa.characterLookupTable.TryGetValue('0', out var zero) && fa.characterLookupTable.TryGetValue('O', out var letterO))
+            {
+                zero.glyphIndex = letterO.glyphIndex;
+                zero.glyph = letterO.glyph;
+            }
             EditorUtility.SetDirty(fa);
             AssetDatabase.SaveAssets();
             return fa;

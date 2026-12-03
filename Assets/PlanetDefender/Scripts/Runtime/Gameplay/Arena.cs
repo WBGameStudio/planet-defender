@@ -72,6 +72,8 @@ namespace PlanetDefender
             goldRoot = new GameObject("Gold").transform; goldRoot.SetParent(transform, false);
             boltRoot = new GameObject("Bolts").transform; boltRoot.SetParent(transform, false);
             Planet = PlanetView.Create(assets, transform);
+            Planet.ApplySkin(SkinService.Current);
+            SkinService.Changed += () => Planet.ApplySkin(SkinService.Current);
             Planet.transform.position = PlanetCenter;
             reticle = MakeSprite(transform, "Reticle", assets.crosshair, assets.reticle, 30);
             reticle.color = Palette.Plasma;
@@ -99,7 +101,8 @@ namespace PlanetDefender
         {
             ClearField();
             Run = run;
-            director.Reset();
+            // Daily challenge: the same seed for every player today.
+            director = new SpawnDirector(config, run.IsChallenge ? ChallengeService.Seed : Environment.TickCount) { Rule = run.challenge };
             fireCooldown = 0; freezeTimer = 0; freezeLeft = 0; neptuneTimer = 0; neptuneLeft = 0; laserCharge = 0; laserLeft = 0; invulnerable = 0;
             ShotsFired = 0;
             ShowPlanet(run.planet, true);
@@ -461,7 +464,8 @@ namespace PlanetDefender
             var cfg = m.config;
             float comboBefore = Run.Combo;
             Run.RegisterKill(config.combo);
-            int points = Mathf.RoundToInt(cfg.score * Run.Combo);
+            int points = Mathf.RoundToInt(cfg.score * Run.Combo * (Run.challenge != null ? Run.challenge.scoreMultiplier : 1f));
+            if (cfg.id == "big") SaveService.Data.stats.bigKills++;
             Run.score += points;
             Run.xp += Mathf.RoundToInt(cfg.xp * Stats.xpMultiplier);
             bool big = cfg.id == "big";
@@ -747,7 +751,8 @@ namespace PlanetDefender
             float width = 1.3f * (1f + 0.16f * dmg) * (pierce > 0 ? 0.82f : 1f);
             float length = 0.85f * (1f + 0.28f * pierce);
             b.transform.localScale = new Vector3(width, length, 1);
-            Color c = Color.Lerp(Palette.PlasmaSoft, Color.white, dmg / 3f * 0.55f);
+            Color baseColor = SkinService.Current != null ? SkinService.Current.Bolt : Palette.PlasmaSoft;
+            Color c = Color.Lerp(baseColor, Color.white, dmg / 3f * 0.55f);
             if (pierce > 0) c = Color.Lerp(c, PierceTint, 0.55f + 0.15f * pierce);
             b.renderer.color = c;
             b.tail.color = c.WithAlpha(0.26f + 0.05f * dmg);

@@ -24,6 +24,16 @@ namespace PlanetDefender
         public FirstRunConfig firstRun = new FirstRunConfig();
         public DailyConfig daily = new DailyConfig();
         public MissionConfig[] missions = new MissionConfig[0];
+        public ResearchConfig[] research = new ResearchConfig[0];
+        public MasteryConfig mastery = new MasteryConfig();
+        public SkinConfig[] skins = new SkinConfig[0];
+        public AchievementConfig[] achievements = new AchievementConfig[0];
+        public DailyMissionsConfig dailyMissions = new DailyMissionsConfig();
+        public ChallengesConfig challenges = new ChallengesConfig();
+        public OfflineConfig offline = new OfflineConfig();
+        public MobileConfig mobile = new MobileConfig();
+        public ResearchConfig Research(string id) { foreach (var r in research) if (r.id == id) return r; return null; }
+        public SkinConfig Skin(string id) { foreach (var s in skins) if (s.id == id) return s; return skins.Length > 0 ? skins[0] : null; }
 
         static GameConfig cached;
         public static GameConfig Load()

@@ -10,8 +10,9 @@ using Playgama.Modules.Platform;
 
 namespace PlanetDefender
 {
-    // The only gameplay-facing entry to Playgama Bridge v2. Non-web builds compile pass-through branches so the
-    // menu and gameplay never depend on the SDK being present (GDD §14, "SDK kullanılabilir değil").
+    // The gameplay-facing entry to the platform: Playgama Bridge v2 on the web; on Android/iOS the same calls go to
+    // MobileAdsService (AdMob), FirebaseService (analytics) and the device language. Other builds pass through, so the
+    // menu and gameplay never depend on an SDK being present (GDD §14, "SDK kullanılabilir değil").
     public static class PlaygamaBridgeAdapter
     {
 #if UNITY_WEBGL
@@ -46,6 +47,9 @@ namespace PlanetDefender
             // Always listening: an ad that opens after the request timed out must still freeze and silence the game.
             Bridge.advertisement.interstitialStateChanged += state => { if (state == InterstitialState.Opened) SetAdOpen(true); else if (state == InterstitialState.Closed || state == InterstitialState.Failed) SetAdOpen(false); };
             Bridge.advertisement.rewardedStateChanged += state => { if (state == RewardedState.Opened) SetAdOpen(true); else if (state == RewardedState.Closed || state == RewardedState.Failed) SetAdOpen(false); };
+#elif UNITY_ANDROID || UNITY_IOS
+            Language = NativeBridge.DeviceLanguage();   // store builds follow the phone's language (Playgama 3.4.2 is web only)
+            MobileAdsService.AdOpenChanged += SetAdOpen;
 #else
             Language = "en";   // non-web builds have no platform language; never read the OS (Playgama 3.4.2)
 #endif
@@ -95,6 +99,8 @@ namespace PlanetDefender
         {
 #if UNITY_WEBGL
             Bridge.analytics.Send(name, data);
+#else
+            FirebaseService.Log(name, data);
 #endif
         }
 
@@ -117,7 +123,7 @@ namespace PlanetDefender
 #if UNITY_WEBGL
                 return Bridge.advertisement.isRewardedSupported;
 #else
-                return false;
+                return MobileAdsService.RewardedSupported;
 #endif
             }
         }
@@ -174,6 +180,21 @@ namespace PlanetDefender
                 Analytics("interstitial_shown", new Dictionary<string, object> { { "placement", placement } });
             }
             adBusy = false;
+#elif UNITY_ANDROID || UNITY_IOS
+            if (SkipAdsForTests || adBusy || SaveService.Data.adsRemoved || !MobileAdsService.InterstitialReady
+                || !InterstitialDue(Time.realtimeSinceStartup, playStartedAt, lastAdClosedAt, FirstInterstitialAfter, InterstitialCooldown)) { done?.Invoke(); yield break; }
+            adBusy = true;
+            Analytics("interstitial_request", new Dictionary<string, object> { { "placement", placement } });
+            bool finished = false, opened = false;
+            MobileAdsService.ShowInterstitial(o => { opened = o; finished = true; });
+            while (!finished) yield return null;
+            if (opened)
+            {
+                LastInterstitialOpened = true;
+                lastAdClosedAt = Time.realtimeSinceStartup;
+                Analytics("interstitial_shown", new Dictionary<string, object> { { "placement", placement } });
+            }
+            adBusy = false;
 #endif
             done?.Invoke();
             yield break;
@@ -200,6 +221,15 @@ namespace PlanetDefender
             Bridge.advertisement.rewardedStateChanged -= OnState;
             if (opened) lastAdClosedAt = Time.realtimeSinceStartup;
             if (!granted) Analytics("rewarded_failed", new Dictionary<string, object> { { "placement", placement }, { "opened", opened } });
+            adBusy = false;
+#elif UNITY_ANDROID || UNITY_IOS
+            if (SkipAdsForTests || adBusy || !MobileAdsService.RewardedReady) { done?.Invoke(); yield break; }
+            adBusy = true;
+            bool finished = false, granted = false;
+            MobileAdsService.ShowRewarded(() => { granted = true; rewarded?.Invoke(); }, () => finished = true);
+            while (!finished) yield return null;
+            lastAdClosedAt = Time.realtimeSinceStartup;
+            if (!granted) Analytics("rewarded_failed", new Dictionary<string, object> { { "placement", placement }, { "opened", true } });
             adBusy = false;
 #endif
             done?.Invoke();

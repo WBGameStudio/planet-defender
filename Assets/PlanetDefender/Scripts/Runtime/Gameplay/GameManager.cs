@@ -10,7 +10,7 @@ namespace PlanetDefender
     // PAUSED and ads freeze whatever state they interrupt.
     public enum GameState { Boot, Menu, Shop, Running, LevelUp, Paused, ReviveOffer, GameOver }
 
-    public sealed class GameManager : MonoBehaviour
+    public sealed partial class GameManager : MonoBehaviour
     {
         [SerializeField] GameAssets assets;
         [SerializeField] Camera mainCamera;
@@ -92,6 +92,7 @@ namespace PlanetDefender
             // Playgama 3.4.2: the player's own pick (flag button) wins; otherwise start in bridge.platform.language when the
             // game supports it; Loc falls back to English for anything else.
             Loc.SetLanguage(string.IsNullOrEmpty(save.settings.language) ? PlaygamaBridgeAdapter.Language : save.settings.language);
+            InitMeta();
             AudioService.Create(assets.audio);
             UI.Rebuild();
             Loc.Changed += UI.Rebuild;
@@ -156,6 +157,7 @@ namespace PlanetDefender
         {
             TimeController.Tick();
             SaveService.Tick();
+            TickMeta();
             FrameCamera(false);
             if (State == GameState.Running && !countingDown)
             {
@@ -183,7 +185,6 @@ namespace PlanetDefender
             }
         }
 
-        // Portrait keeps ~7.6 units across; landscape keeps the full height. Planet sits a little below centre.
         // The far planets would sit behind menu text and buttons, so they only show during a run.
         void ShowFarPlanets(bool on, float duration)
         {
@@ -213,6 +214,7 @@ namespace PlanetDefender
             }).SetEase(Ease.InOutSine).SetUpdate(true);
         }
 
+        // Portrait keeps ~7.6 units across; landscape keeps the full height. Planet sits a little below centre.
         void FrameCamera(bool force)
         {
             float aspect = mainCamera.aspect;
@@ -241,7 +243,7 @@ namespace PlanetDefender
             UI.Menu.Show();
             AudioService.Instance?.PlayMusic(Music.Menu);
             LeaderboardService.SubmitPendingBest();
-            if (DailyService.Pending) UI.Daily.Show();
+            ShowMenuPopups();
         }
 
         void MovePlanet(Vector3 position, float scale, float duration)
@@ -277,6 +279,7 @@ namespace PlanetDefender
         public bool BuyPlanet(PlanetConfig planet)
         {
             if (!EconomyService.BuyPlanet(planet)) return false;
+            AchievementService.Check();
             AudioService.Instance?.Play(Sfx.Unlock);
             Vfx.Play(assets.levelUpBurst, ShopPose, 1.6f, planet.AtmosphereColor);
             Juice.BloomPulse(1f, 0.6f);
@@ -318,6 +321,8 @@ namespace PlanetDefender
             UI.Daily.Hide();
             UI.Menu.Refresh();
             UI.Menu.CelebrateBank(amount);
+            AchievementService.Check();
+            ShowMenuPopups();
         }
 
         // Every rewarded placement goes through here: reward only on the SDK's Rewarded state, buttons wait while it plays.
@@ -341,6 +346,7 @@ namespace PlanetDefender
 
         public void OpenLeaderboard()
         {
+            if (SocialService.Supported) { SocialService.ShowLeaderboard(); return; }
             if (LeaderboardService.Type == LeaderboardService.Mode.NativePopup) { LeaderboardService.ShowNativePopup(); return; }
             UI.Leaderboard.Open(null);
         }
@@ -386,6 +392,7 @@ namespace PlanetDefender
             Arena.Planet.transform.DOScale(1f, 0.45f).SetEase(Ease.OutBack).SetUpdate(true);
             State = GameState.Running;
             UI.Hud.Show();
+            if (run.IsChallenge) UI.Hud.Announce(Loc.T("challenge_title"), Loc.T("rule_" + run.challenge.id), Palette.Xp);
             AudioService.Instance?.PlayMusic(Music.Combat);
             Juice.LowHealth(run.hp == 1);
             PlaygamaBridgeAdapter.Run(PlaygamaBridgeAdapter.RunMessage.Started);
@@ -613,7 +620,13 @@ namespace PlanetDefender
             if (!focused && CanAutoPause && !Application.isEditor) Pause();
         }
 
-        void OnApplicationPause(bool paused) { if (paused && CanAutoPause) Pause(); }
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && CanAutoPause) Pause();
+            if (paused) OnLeaveApp(); else OnReturnToApp();
+        }
+
+        void OnApplicationQuit() => OnLeaveApp();
 
         // ------------------------------------------------------------------ damage, death, revive
 
@@ -664,6 +677,7 @@ namespace PlanetDefender
         {
             var run = Run;
             run.reviveUsed = true;
+            SaveService.Data.stats.revives++;
             run.hp = 1;
             Arena.ReviveClear(Config.player.reviveClearRadius);
             Arena.Planet.Pulse(0.25f);
@@ -696,6 +710,7 @@ namespace PlanetDefender
             SaveService.Data.bestSeconds = Mathf.Max(SaveService.Data.bestSeconds, Mathf.FloorToInt(run.elapsed));
             LastSettlement = EconomyService.Settle(run.runId, run.sessionGold, run.score);
             run.settled = true;
+            SettleMeta(run, LastSettlement);
             LastRun = run;
             State = GameState.GameOver;
             Arena.InputEnabled = false;
@@ -724,7 +739,7 @@ namespace PlanetDefender
             StartCoroutine(PlaygamaBridgeAdapter.Interstitial(placement, () => { busy = false; next(); }));
         }
 
-        public void Retry() => AfterBreak(PlaygamaBridgeAdapter.AdGameOver, () => StartRun(RunState.Fresh(Config.Planet(SaveService.Data.selectedPlanet)), false));
+        public void Retry() => AfterBreak(PlaygamaBridgeAdapter.AdGameOver, () => StartRun(RunState.Fresh(Config.Planet(SaveService.Data.selectedPlanet), LastRun?.challenge), false));
         public void GameOverToMenu() => AfterBreak(PlaygamaBridgeAdapter.AdMainMenu, EnterMenu);
 
         // Going to spend gold is the behaviour the game wants most, so no ad stands in its way: the break moves to the next Play.

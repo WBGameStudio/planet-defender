@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resolved by the External Dependency Manager: AndroidX FileProvider (score sharing) and Play In-App Review. -->
+<dependencies>
+  <androidPackages>
+    <androidPackage spec="androidx.core:core:1.13.1" />
+    <androidPackage spec="com.google.android.play:review:2.0.2" />
+  </androidPackages>
+</dependencies>

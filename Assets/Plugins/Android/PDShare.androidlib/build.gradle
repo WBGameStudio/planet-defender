@@ -1,0 +1,9 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace "games.whitebeard.planetdefender.pdshare"
+    compileSdk 35
+    defaultConfig {
+        minSdk 25
+    }
+}

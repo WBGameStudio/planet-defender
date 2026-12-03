@@ -24,7 +24,8 @@ namespace PlanetDefender
         static readonly Color HeatTint = new Color(1f, 0.55f, 0.32f);
 
         Transform pivot, sat, rig;
-        SpriteRenderer body, halo, ringBack, ringFront, shield, core, lens;
+        SpriteRenderer body, halo, ringBack, ringFront, shield, core, lens, satBody;
+        Color coreColor = Palette.Plasma;
         readonly Transform[] barrels = new Transform[2];
         readonly SpriteRenderer[] barrelSprites = new SpriteRenderer[2], heatGlows = new SpriteRenderer[2];
         Material bodyMaterial;
@@ -87,7 +88,7 @@ namespace PlanetDefender
                 heatGlows[i].transform.localScale = new Vector3(0.34f, 0.62f, 1f);
                 heatGlows[i].color = Palette.Meteor.WithAlpha(0f);
             }
-            Sprite(rig, "Body", assets.satBody, null, 17);
+            satBody = Sprite(rig, "Body", assets.satBody, null, 17);
             core = Sprite(rig, "Core", assets.softCircle, assets.glow, 18);
             core.transform.localPosition = new Vector3(0, CoreY, 0);
             core.color = Palette.Plasma;
@@ -114,6 +115,16 @@ namespace PlanetDefender
             if (behind == value) return;
             behind = value;
             for (int i = 0; i < satParts.Count; i++) satParts[i].sortingOrder = satOrders[i] + (value ? BehindOrderShift : 0);
+        }
+
+        // Satellite colour scheme (SkinService): the core glow and a tint over the hull and solar panels.
+        public void ApplySkin(SkinConfig skin)
+        {
+            if (skin == null || core == null) return;
+            coreColor = skin.Core;
+            core.color = coreColor;
+            satBody.color = skin.Panel;
+            foreach (var b in barrelSprites) if (b != null) b.color = Color.white;
         }
 
         void LayoutBarrels()

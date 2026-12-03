@@ -79,3 +79,6 @@ Desktop.ini
 
 # Local preview server config (points at a temp folder)
 /.claude/launch.json
+
+# Firebase Unity packages (fetched by Tools/fetch-google-packages.sh)
+/GooglePackages/

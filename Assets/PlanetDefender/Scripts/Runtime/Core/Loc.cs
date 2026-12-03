@@ -4,7 +4,7 @@ namespace PlanetDefender
 {
     // English is the default and the fallback for any key or language without a translation (GDD §13).
     // The player picks the language from the flag button on the main menu or in Settings; it is saved in pd_save_v1.
-    public static class Loc
+    public static partial class Loc
     {
         public static readonly string[] Languages = { "en", "tr", "ru", "es" };
         public static readonly string[] NativeNames = { "English", "Türkçe", "Русский", "Español" };
@@ -34,7 +34,10 @@ namespace PlanetDefender
         {
             var table = Language == "tr" ? Tr : Language == "ru" ? Ru : Language == "es" ? Es : null;
             if (table != null && table.TryGetValue(key, out var text)) return text;
-            return En.TryGetValue(key, out var en) ? en : key;
+            var extra = Language == "tr" ? TrMeta : Language == "ru" ? RuMeta : Language == "es" ? EsMeta : null;
+            if (extra != null && extra.TryGetValue(key, out var more)) return more;
+            if (En.TryGetValue(key, out var en)) return en;
+            return EnMeta.TryGetValue(key, out var enMore) ? enMore : key;
         }
         public static string F(string key, params object[] args) => string.Format(T(key), args);
 

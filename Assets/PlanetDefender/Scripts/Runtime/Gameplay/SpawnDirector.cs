@@ -9,6 +9,7 @@ namespace PlanetDefender
         readonly GameConfig config;
         readonly System.Random rng;
         float meteorTimer, goldTimer, sinceGold;
+        public ChallengeConfig Rule { get; set; }   // daily challenge changes to the ramp; null for normal runs
 
         public SpawnDirector(GameConfig config, int seed)
         {
@@ -29,13 +30,13 @@ namespace PlanetDefender
             var s = config.spawn;
             if (elapsed < s.tutorialSeconds) return s.startInterval;
             float steps = (elapsed - s.tutorialSeconds) / s.rampEvery;
-            return Mathf.Max(s.minInterval, s.startInterval / Mathf.Pow(s.rampFactor, steps));
+            return Mathf.Max(s.minInterval, s.startInterval / Mathf.Pow(s.rampFactor, steps)) * (Rule != null ? Rule.spawnInterval : 1f);
         }
 
         public float SpeedMultiplier(float elapsed)
         {
             var s = config.spawn;
-            return Mathf.Min(s.maxSpeedMultiplier, 1f + s.speedRampPerStep * (elapsed / s.rampEvery));
+            return Mathf.Min(s.maxSpeedMultiplier, 1f + s.speedRampPerStep * (elapsed / s.rampEvery)) * (Rule != null ? Rule.meteorSpeed : 1f);
         }
 
         // Returns how many meteors to spawn this frame (0, 1 or a small burst late in the run).
@@ -61,10 +62,12 @@ namespace PlanetDefender
             return true;
         }
 
-        float NextGoldInterval() => Mathf.Lerp(config.gold.minInterval, config.gold.maxInterval, (float)rng.NextDouble());
+        float NextGoldInterval() => Mathf.Lerp(config.gold.minInterval, config.gold.maxInterval, (float)rng.NextDouble()) * (Rule != null ? Rule.goldInterval : 1f);
 
         public MeteorConfig PickMeteor(float elapsed)
         {
+            // "Titans": big meteors join early and often.
+            if (Rule != null && Rule.bigWeight > 0 && elapsed >= 30f && rng.NextDouble() < Rule.bigWeight) return config.Meteor("big");
             float total = 0;
             foreach (var m in config.meteors) if (m.unlockAt >= 0 && elapsed >= m.unlockAt) total += m.weight;
             float roll = (float)rng.NextDouble() * total;

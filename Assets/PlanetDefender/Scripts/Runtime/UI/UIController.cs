@@ -27,6 +27,10 @@ namespace PlanetDefender
         public LanguageScreen Language { get; private set; }
         public GoalsScreen Goals { get; private set; }
         public DailyScreen Daily { get; private set; }
+        public LabScreen Lab { get; private set; }
+        public AchievementsScreen Achievements { get; private set; }
+        public RewardScreen Reward { get; private set; }
+        public ToastOverlay Toast { get; private set; }
         UIScreen[] all;
         Rect lastSafe;
         Vector2 lastScreen;
@@ -77,8 +81,12 @@ namespace PlanetDefender
             Language = new LanguageScreen(safe, game);
             Goals = new GoalsScreen(safe, game);
             Daily = new DailyScreen(safe, game);
+            Lab = new LabScreen(safe, game);
+            Achievements = new AchievementsScreen(safe, game);
+            Reward = new RewardScreen(safe, game);
             flyLayer = UIKit.Rect(safe, "Fly").Stretch();
-            all = new UIScreen[] { Loading, Menu, Shop, Hud, LevelUp, Pause, Revive, GameOver, Leaderboard, Settings, Countdown, Language, Goals, Daily };
+            Toast = new ToastOverlay(flyLayer);
+            all = new UIScreen[] { Loading, Menu, Shop, Hud, LevelUp, Pause, Revive, GameOver, Leaderboard, Settings, Countdown, Language, Goals, Daily, Lab, Achievements, Reward };
             lastSafe = default;
             Layout();
         }

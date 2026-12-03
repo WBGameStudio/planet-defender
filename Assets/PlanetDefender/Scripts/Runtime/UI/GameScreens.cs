@@ -552,7 +552,8 @@ namespace PlanetDefender
     // Game over (design board "Game over"): score count-up, new-best badge, run stats, banked gold.
     public sealed class GameOverScreen : UIScreen
     {
-        readonly TextMeshProUGUI score, kills, level, earned, spent, banked, runLine;
+        readonly TextMeshProUGUI score, kills, level, earned, spent, banked, runLine, extrasLine;
+        readonly UIKit.ButtonParts share;
         readonly RectTransform title, badge, stats, bankBox, buttons, goalsBox;
         readonly UIKit.ButtonParts ranking, planets, doubleGold;
         readonly GoalsView goals;
@@ -595,6 +596,12 @@ namespace PlanetDefender
 
             buttons = UIKit.Rect(column, "Buttons");
             buttons.Place(new Vector2(0.5f, 0), new Vector2(0, 32), new Vector2(350, 136));
+            extrasLine = UIKit.Text(column, "Extras", "", 12, Palette.Gold, TextAlignmentOptions.Center, true, 1);
+            extrasLine.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 176), new Vector2(360, 20));
+            extrasLine.enableAutoSizing = true; extrasLine.fontSizeMin = 8; extrasLine.fontSizeMax = 12; extrasLine.textWrappingMode = TextWrappingModes.NoWrap;
+            share = UIKit.IconButton(column, "Share", UIKit.Assets.arrowRight, new Vector2(44, 44), game.ShareResult, "Share");
+            share.root.Place(new Vector2(1, 1), new Vector2(-20, -20), new Vector2(44, 44));
+            share.root.gameObject.SetActive(NativeBridge.ShareSupported);
             var retry = UIKit.Button(buttons, "Retry", Loc.T("retry"), ButtonStyle.Primary, Palette.Plasma, new Vector2(350, 62), game.Retry);
             retry.root.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(350, 62));
             planets = UIKit.Button(buttons, "Planets", Loc.T("planets"), ButtonStyle.Outline, Palette.Plasma, new Vector2(169, 50), game.GameOverToShop);
@@ -632,7 +639,16 @@ namespace PlanetDefender
             var data = SaveService.Data;
             string line = Loc.F("run_line", UIKit.Clock(Mathf.FloorToInt(run.elapsed)), run.sectorsPassed + 1);
             if (!settlement.newBest && data.bestScore > run.score) line += "  ·  " + Loc.F("to_best", UIKit.Num(data.bestScore - run.score));
+            if (run.IsChallenge) line = Loc.T("challenge_title") + "  ·  " + line;
             runLine.text = line;
+            var x = game.LastExtras;
+            var parts = new System.Collections.Generic.List<string>();
+            if (x.masteryLevels > 0) parts.Add(Loc.F("extra_mastery", MasteryService.Level(run.planet.id)));
+            if (x.dailyGold > 0) parts.Add(Loc.F("extra_daily", UIKit.Num(x.dailyGold)));
+            if (x.achievements > 0) parts.Add(Loc.F("extra_achievements", x.achievements, UIKit.Num(x.achievementGold)));
+            if (x.challengeGold > 0) parts.Add(Loc.F("extra_challenge", UIKit.Num(x.challengeGold)));
+            else if (x.challengeBest) parts.Add(Loc.T("extra_challenge_best"));
+            extrasLine.text = string.Join("  ·  ", parts);
             doubleGold.root.gameObject.SetActive(game.DoubleGoldAvailable);
             doubleGold.SetLabel(Loc.F("double_gold", UIKit.Num(settlement.banked)));
             doubleGold.SetInteractable(true);
@@ -786,16 +802,58 @@ namespace PlanetDefender
         readonly GoalsView view;
         public GoalsScreen(Transform parent, GameManager game) : base(parent, "GoalsCard", game, true, 0.94f)
         {
-            card = Modal(column, 340);
+            card = Modal(column, 520);
             var title = UIKit.Text(card, "Title", Loc.T("goals"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(320, 36));
             var holder = UIKit.Rect(card, "Holder");
             holder.Place(new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(322, 190));
             view = new GoalsView(holder, game, 310);
+            dailyHeader = UIKit.Text(card, "DailyHeader", "", 11, Palette.TextDim, TextAlignmentOptions.Left, true, 2);
+            dailyHeader.rectTransform.Place(new Vector2(0, 1), new Vector2(20, -262), new Vector2(310, 16));
+            for (int i = 0; i < 3; i++)
+            {
+                var row = UIKit.Rect(card, "Daily" + i);
+                row.Place(new Vector2(0, 1), new Vector2(20, -282 - i * 41), new Vector2(310, 38));
+                var t = UIKit.Text(row, "Title", "", 12, Palette.Text, TextAlignmentOptions.Left, false);
+                t.rectTransform.Place(new Vector2(0, 1), Vector2.zero, new Vector2(200, 18));
+                t.enableAutoSizing = true; t.fontSizeMin = 9; t.fontSizeMax = 12; t.textWrappingMode = TextWrappingModes.NoWrap;
+                var r = UIKit.Text(row, "Reward", "", 12, Palette.Gold, TextAlignmentOptions.Right, true);
+                r.rectTransform.Place(new Vector2(1, 1), Vector2.zero, new Vector2(100, 18));
+                var track = UIKit.Image(row, "Track", UIKit.Assets.pill, Palette.Deep, true);
+                track.rectTransform.Place(new Vector2(0, 1), new Vector2(0, -21), new Vector2(310, 8));
+                var fill = UIKit.Image(track.transform, "Fill", UIKit.Assets.pill, Palette.Xp, true);
+                fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = new Vector2(0, 1); fill.rectTransform.pivot = new Vector2(0, 0.5f);
+                fill.rectTransform.offsetMin = Vector2.zero; fill.rectTransform.offsetMax = Vector2.zero;
+                daily.Add((row, t, r, fill));
+            }
             var back = UIKit.Button(card, "Back", Loc.T("back"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(302, 52), () => Hide());
             back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(302, 52));
         }
-        protected override void OnShow() { view.Refresh(); In(card, 0f, 40, 0.9f); }
+        readonly TextMeshProUGUI dailyHeader;
+        readonly List<(RectTransform row, TextMeshProUGUI title, TextMeshProUGUI reward, Image fill)> daily = new List<(RectTransform, TextMeshProUGUI, TextMeshProUGUI, Image)>();
+
+        protected override void OnShow()
+        {
+            view.Refresh();
+            var list = DailyMissionService.Active();
+            string bonus = DailyMissionService.BonusPaid ? Loc.T("daily_bonus_done") : Loc.F("daily_bonus", UIKit.Num(DailyMissionService.AllDoneBonus));
+            dailyHeader.text = $"{Loc.T("daily_missions")}  ·  <color={Palette.Tag(Palette.Gold)}>{bonus}</color>";
+            for (int i = 0; i < daily.Count; i++)
+            {
+                bool on = i < list.Count;
+                daily[i].row.gameObject.SetActive(on);
+                if (!on) continue;
+                var e = list[i];
+                string target = e.config.stat == "survive" ? UIKit.Clock(e.config.target) : UIKit.Num(e.config.target);
+                int shown = Mathf.Min(e.progress, e.config.target);
+                string progress = e.config.stat == "survive" ? UIKit.Clock(shown) : UIKit.Num(shown);
+                daily[i].title.text = $"{Loc.F("dm_" + e.config.stat, target)}  <color={Palette.Tag(Palette.TextDim)}>{progress}</color>";
+                daily[i].reward.text = e.paid ? Loc.T("done") : "+" + UIKit.Num(e.config.reward);
+                daily[i].fill.rectTransform.anchorMax = new Vector2(e.Fraction, 1);
+                daily[i].fill.enabled = e.Fraction > 0.01f;
+            }
+            In(card, 0f, 40, 0.9f);
+        }
     }
 
     // Daily reward: claim is one tap, an ad doubles it, and tomorrow's bigger amount is the reason to come back.

@@ -21,6 +21,7 @@ namespace PlanetDefender
         public bool reviveUsed, runSettled;
         public float elapsedSeconds;
         public int sectorsPassed;
+        public string challengeId = "";
     }
 
     // GDD §14 pd_save_v1. JsonUtility cannot hold a null object, so hasSnapshot marks a live runSnapshot.
@@ -43,9 +44,36 @@ namespace PlanetDefender
         public List<UpgradeLevel> missionTiers = new List<UpgradeLevel>();
         public int missionCursor, missionsDone;
         public int dailyDay, dailyStreak;
+
+        // Phase 3: long-term progression.
+        public List<UpgradeLevel> research = new List<UpgradeLevel>();
+        public List<UpgradeLevel> mastery = new List<UpgradeLevel>();       // planet id -> mastery XP
+        public string skin = "classic";
+        public List<string> achievements = new List<string>();
+        public LifetimeStats stats = new LifetimeStats();
+        public int dailyMissionDay = -1;
+        public List<MissionState> dailyMissions = new List<MissionState>();
+        public List<string> dailyMissionsPaid = new List<string>();
+        public bool dailyBonusPaid;
+        public int challengeDay = -1, challengeBest, challengePaidDay = -1;
+        public long lastSeenUtc, offlineFromUtc;
+        public int lastPlayDay = -1;
+        // Phase 4: platform state.
+        public bool adsRemoved;
+        public int revision;                // bumped on every write; cloud merges keep the newer play time
+        public float playSeconds;
+        public bool notificationsAsked;
+        public int reviewAskedDay = -1, runsFinished;
     }
 
-    // Bridge Storage on the web (the only save channel there, GDD §14); PlayerPrefs only in non-web builds.
+    [Serializable] public sealed class LifetimeStats
+    {
+        public int kills, gold, bigKills, bestSector, bestLevel, revives, challenges, killStreak;
+    }
+
+    // Bridge Storage on the web (the only save channel there, GDD §14). Android/iOS: a JSON file in persistentDataPath with
+    // the previous good copy kept as .bak (a write cut short by a crash or a full disk never loses progress), plus the
+    // cloud copy (CloudSaveService). Other builds (editor, desktop): PlayerPrefs.
     public static class SaveService
     {
         public const string Key = "pd_save_v1";
@@ -63,6 +91,11 @@ namespace PlanetDefender
             Bridge.storage.Get(Key, (success, value) => { if (success) json = value; done = true; });
             float giveUp = Time.realtimeSinceStartup + 8f;  // Bridge resolves or rejects; this guards a broken host page
             while (!done && Time.realtimeSinceStartup < giveUp) yield return null;
+#elif (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            json = ReadFile(FilePath);
+            if (!Valid(json)) json = ReadFile(FilePath + ".bak");
+            if (string.IsNullOrEmpty(json)) json = PlayerPrefs.GetString(Key, null);   // saves from before the file store
+            done = true;
 #else
             json = PlayerPrefs.GetString(Key, null);
             done = true;
@@ -85,6 +118,13 @@ namespace PlanetDefender
                 data.runSnapshot ??= new RunSnapshot();
                 data.missions ??= new List<MissionState>();
                 data.missionTiers ??= new List<UpgradeLevel>();
+                data.research ??= new List<UpgradeLevel>();
+                data.mastery ??= new List<UpgradeLevel>();
+                data.achievements ??= new List<string>();
+                data.stats ??= new LifetimeStats();
+                data.dailyMissions ??= new List<MissionState>();
+                data.dailyMissionsPaid ??= new List<string>();
+                if (string.IsNullOrEmpty(data.skin)) data.skin = "classic";
                 data.bankGold = Mathf.Max(0, data.bankGold);
                 return data;
             }
@@ -95,6 +135,7 @@ namespace PlanetDefender
         public static void Save()
         {
             if (writing) { dirtyWhileWriting = true; return; }
+            Data.revision++;
             string json = JsonUtility.ToJson(Data);
 #if UNITY_WEBGL
             writing = true;
@@ -105,10 +146,45 @@ namespace PlanetDefender
                 if (!success) retryAt = Time.realtimeSinceStartup + 3f;
                 if (dirtyWhileWriting) { dirtyWhileWriting = false; Save(); }
             });
+#elif (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            try
+            {
+                string tmp = FilePath + ".tmp";
+                System.IO.File.WriteAllText(tmp, json);
+                if (System.IO.File.Exists(FilePath)) System.IO.File.Copy(FilePath, FilePath + ".bak", true);
+                System.IO.File.Copy(tmp, FilePath, true);
+                System.IO.File.Delete(tmp);
+                LastWriteFailed = false;
+            }
+            catch (Exception e) { LastWriteFailed = true; retryAt = Time.realtimeSinceStartup + 3f; Debug.LogWarning("Save failed: " + e.Message); }
+            CloudSaveService.Upload();
 #else
             PlayerPrefs.SetString(Key, json);
             PlayerPrefs.Save();
 #endif
+        }
+
+        static string FilePath => System.IO.Path.Combine(Application.persistentDataPath, Key + ".json");
+
+        static bool Valid(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return false;
+            try { return JsonUtility.FromJson<PlayerSave>(json) != null; }
+            catch (ArgumentException) { return false; }
+        }
+
+        static string ReadFile(string path)
+        {
+            try { return System.IO.File.Exists(path) ? System.IO.File.ReadAllText(path) : null; }
+            catch (Exception) { return null; }
+        }
+
+        // A newer cloud copy replaces the local one (CloudSaveService merge) and is written straight back.
+        public static void Replace(PlayerSave data)
+        {
+            if (data == null) return;
+            Data = data;
+            Save();
         }
 
         // Retries a failed write from the game loop; never writes on its own otherwise.

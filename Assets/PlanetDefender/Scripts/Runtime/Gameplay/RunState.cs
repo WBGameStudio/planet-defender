@@ -14,16 +14,25 @@ namespace PlanetDefender
         public bool reviveUsed, settled;
         public readonly Dictionary<string, int> upgrades = new Dictionary<string, int>();
 
-        public int killStreak;
+        public int killStreak, bestStreak;
         public float Combo { get; private set; } = 1f;
+        public ChallengeConfig challenge;   // daily challenge rule; null for a normal run
+        public bool IsChallenge => challenge != null;
 
-        public static RunState Fresh(PlanetConfig planet) => new RunState
+        // Research adds lives and starting gold; a challenge rule can fix the lives.
+        public static RunState Fresh(PlanetConfig planet, ChallengeConfig challenge = null)
         {
-            runId = Guid.NewGuid().ToString("N"),
-            planet = planet,
-            hp = planet.hp,
-            maxHp = planet.hp,
-        };
+            int hp = challenge != null && challenge.lives > 0 ? challenge.lives : planet.hp + ResearchService.ExtraLives;
+            return new RunState
+            {
+                runId = Guid.NewGuid().ToString("N"),
+                planet = planet,
+                hp = hp,
+                maxHp = hp,
+                sessionGold = challenge != null ? 0 : ResearchService.StartGold,
+                challenge = challenge,
+            };
+        }
 
         public static RunState FromSnapshot(RunSnapshot s, GameConfig config)
         {
@@ -33,7 +42,8 @@ namespace PlanetDefender
                 score = s.score, sessionGold = s.sessionGold, goldEarned = s.goldEarned, goldSpent = s.goldSpent, kills = s.kills,
                 elapsed = s.elapsedSeconds, reviveUsed = s.reviveUsed,
             };
-            run.maxHp = Mathf.Max(run.planet.hp, run.hp);
+            run.maxHp = Mathf.Max(run.planet.hp + ResearchService.ExtraLives, run.hp);
+            if (!string.IsNullOrEmpty(s.challengeId)) foreach (var c in config.challenges.rules) if (c.id == s.challengeId) { run.challenge = c; run.maxHp = Mathf.Max(run.hp, c.lives > 0 ? c.lives : run.maxHp); }
             // Older saves have no sector count: already-passed milestones must not pay out again.
             run.sectorsPassed = Mathf.Max(s.sectorsPassed, config.SectorsAt(s.elapsedSeconds));
             if (s.upgrades != null) foreach (var u in s.upgrades) run.upgrades[u.id] = u.level;
@@ -46,6 +56,7 @@ namespace PlanetDefender
             {
                 runId = runId, planet = planet.id, hp = hp, level = level, xp = xp, score = score, sessionGold = sessionGold,
                 goldEarned = goldEarned, goldSpent = goldSpent, kills = kills, reviveUsed = reviveUsed, elapsedSeconds = elapsed, runSettled = settled, sectorsPassed = sectorsPassed,
+                challengeId = challenge != null ? challenge.id : "",
             };
             foreach (var pair in upgrades) s.upgrades.Add(new UpgradeLevel { id = pair.Key, level = pair.Value });
             return s;
@@ -59,6 +70,7 @@ namespace PlanetDefender
         {
             kills++;
             killStreak++;
+            if (killStreak > bestStreak) bestStreak = killStreak;
             Combo = Mathf.Min(combo.max, 1f + combo.step * (killStreak / Mathf.Max(1, combo.killsPerStep)));
         }
         public void BreakCombo() { killStreak = 0; Combo = 1f; }
@@ -78,12 +90,15 @@ namespace PlanetDefender
         {
             var p = run.planet;
             var s = new PlayerStats();
-            float interval = config.player.fireInterval;
-            if (p.passive == "fireRate") interval *= 1f - p.value;
+            // Mastery strengthens the planet's passive; research applies to every planet.
+            float pv = p.value * MasteryService.PassiveMultiplier(p.id);
+            float interval = config.player.fireInterval * (1f - ResearchService.FireRateBonus);
+            if (p.passive == "fireRate") interval *= 1f - pv;
             interval *= Mathf.Pow(1f - config.Upgrade("rapid_fire").values[0], run.Level("rapid_fire"));
-            s.fireInterval = Mathf.Max(config.caps.minFireInterval, interval);
+            if (run.challenge != null) interval *= run.challenge.fireInterval;
+            s.fireInterval = Mathf.Max(config.caps.minFireInterval * (run.challenge != null ? run.challenge.fireInterval : 1f), interval);
 
-            s.damage = config.player.bulletDamage * (p.passive == "damage" ? 1f + p.value : 1f)
+            s.damage = config.player.bulletDamage * (p.passive == "damage" ? 1f + pv : 1f) * (1f + ResearchService.DamageBonus)
                        * (1f + config.Upgrade("damage_boost").values[0] * run.Level("damage_boost"));
 
             int doubleLevel = run.Level("double_shot");
@@ -110,11 +125,14 @@ namespace PlanetDefender
             s.laserCooldown = config.Upgrade("laser_beam").Value(laser);
             s.laserDps = config.Upgrade("laser_beam").Value2(laser) * s.damage;
 
-            if (p.passive == "xpBonus") s.xpMultiplier = 1f + p.value;
-            if (p.passive == "goldBonus") s.goldMultiplier = 1f + p.value;
-            if (p.passive == "meteorSlow") s.meteorSpeedMultiplier = 1f - p.value;
-            if (p.passive == "shield") { s.hasShield = true; s.shieldPeriod = p.period; }
-            if (p.passive == "slowPulse") { s.hasSlowPulse = true; s.slowPulsePeriod = p.period; s.slowPulseDuration = p.duration; s.slowPulseAmount = p.value; }
+            if (p.passive == "xpBonus") s.xpMultiplier = 1f + pv;
+            if (p.passive == "goldBonus") s.goldMultiplier = 1f + pv;
+            if (p.passive == "meteorSlow") s.meteorSpeedMultiplier = 1f - Mathf.Min(pv, config.caps.maxSlow);
+            if (p.passive == "shield") { s.hasShield = true; s.shieldPeriod = p.period / MasteryService.PassiveMultiplier(p.id); }
+            if (p.passive == "slowPulse") { s.hasSlowPulse = true; s.slowPulsePeriod = p.period; s.slowPulseDuration = p.duration; s.slowPulseAmount = Mathf.Min(pv, config.caps.maxSlow); }
+            if (p.passive == "none") s.goldMultiplier += MasteryService.NoPassiveGoldBonus(p.id);
+            s.xpMultiplier *= 1f + ResearchService.XpBonus;
+            s.goldMultiplier *= 1f + ResearchService.GoldBonus;
             return s;
         }
     }

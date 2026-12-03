@@ -11,7 +11,7 @@ namespace PlanetDefender
     {
         readonly RectTransform bankPill, titleBox, info;
         readonly TextMeshProUGUI bank, planetName, best;
-        readonly UIKit.ButtonParts play, continueRun, planets, ranking, settings, language, goals;
+        readonly UIKit.ButtonParts play, continueRun, planets, ranking, settings, language, goals, lab, challenge, trophies;
         readonly RectTransform grid;
 
         public MenuScreen(Transform parent, GameManager game) : base(parent, "Menu", game)
@@ -25,6 +25,9 @@ namespace PlanetDefender
             language.root.Place(new Vector2(1, 1), new Vector2(-78, -26), new Vector2(56, 44));
             language.icon.color = Color.white;
             language.icon.rectTransform.sizeDelta = new Vector2(36, 24);
+            trophies = UIKit.IconButton(column, "Achievements", UIKit.Assets.trophy, new Vector2(44, 44), game.OpenAchievements, "Achievements");
+            trophies.root.Place(new Vector2(1, 1), new Vector2(-142, -26), new Vector2(44, 44));
+            trophies.icon.color = Palette.Gold;
 
             titleBox = UIKit.Rect(column, "Title");
             titleBox.Place(new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(390, 96));
@@ -38,6 +41,9 @@ namespace PlanetDefender
             // The nearest goal, always in sight; tapping it opens the full list.
             goals = UIKit.Button(column, "Goals", "", ButtonStyle.Outline, Palette.Gold, new Vector2(342, 42), game.OpenGoals, 12);
             goals.root.Place(new Vector2(0.5f, 1), new Vector2(0, -204), new Vector2(342, 42));
+            // Daily challenge: same seed and rule for everyone today.
+            challenge = UIKit.Button(column, "Challenge", "", ButtonStyle.Outline, Palette.Xp, new Vector2(342, 38), game.PlayChallenge, 12);
+            challenge.root.Place(new Vector2(0.5f, 1), new Vector2(0, -252), new Vector2(342, 38));
 
             info = UIKit.Rect(column, "Info");
             info.Place(new Vector2(0.5f, 0), new Vector2(0, 196), new Vector2(342, 52));
@@ -53,8 +59,9 @@ namespace PlanetDefender
 
             grid = UIKit.Rect(column, "Grid");
             grid.Place(new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(342, 52));
-            planets = UIKit.Button(grid, "Planets", Loc.T("planets"), ButtonStyle.Outline, Palette.Plasma, new Vector2(165, 52), game.OpenShop);
-            ranking = UIKit.Button(grid, "Ranking", Loc.T("ranking"), ButtonStyle.Outline, Palette.Xp, new Vector2(165, 52), game.OpenLeaderboard);
+            planets = UIKit.Button(grid, "Planets", Loc.T("planets"), ButtonStyle.Outline, Palette.Plasma, new Vector2(110, 52), game.OpenShop);
+            lab = UIKit.Button(grid, "Lab", Loc.T("lab"), ButtonStyle.Outline, Palette.Buy, new Vector2(110, 52), game.OpenLab);
+            ranking = UIKit.Button(grid, "Ranking", Loc.T("ranking"), ButtonStyle.Outline, Palette.Xp, new Vector2(110, 52), game.OpenLeaderboard);
         }
 
         public static RectTransform Pill(Transform parent, out TextMeshProUGUI value)
@@ -77,6 +84,19 @@ namespace PlanetDefender
             var mission = MissionService.Closest();
             goals.root.gameObject.SetActive(mission != null);
             if (mission != null) goals.SetLabel($"{mission.Title}   {mission.Progress}   +{UIKit.Num(mission.reward)}");
+            var rule = ChallengeService.Today;
+            challenge.root.gameObject.SetActive(rule != null);
+            if (rule != null)
+            {
+                string reward = ChallengeService.RewardPending ? $"   <color={Palette.Tag(Palette.Gold)}>+{UIKit.Num(ChallengeService.Reward)}</color>" : "";
+                string best = ChallengeService.BestToday > 0 ? "   " + Loc.F("challenge_best", UIKit.Num(ChallengeService.BestToday)) : "";
+                challenge.SetLabel($"{Loc.T("challenge_title")}: {Loc.T("rule_" + rule.id + "_name")}{best}{reward}");
+            }
+            bool labReady = false;
+            foreach (var r in game.Config.research) labReady |= ResearchService.CanBuy(r.id);
+            lab.juice.transform.DOKill();
+            lab.juice.transform.localScale = Vector3.one;
+            if (labReady) lab.juice.transform.DOScale(1.06f, 0.6f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetUpdate(true).SetDelay(0.3f);
             bool canBuy = EconomyService.NextPlanet(game.Config) is PlanetConfig next && EconomyService.CanBuy(next);
             planets.juice.transform.DOKill();
             planets.juice.transform.localScale = Vector3.one;
@@ -98,13 +118,12 @@ namespace PlanetDefender
             best.text = $"{Loc.T("best")}  <color={Palette.Tag(Palette.Text)}>{UIKit.Num(data.bestScore)}</color>";
             bool canContinue = game.HasResumableRun;
             continueRun.root.gameObject.SetActive(canContinue);
-            const bool rank = true;
-            ranking.root.gameObject.SetActive(rank);
-            planets.root.Place(rank ? new Vector2(0, 0.5f) : new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(rank ? 165 : 342, 52));
-            ranking.root.Place(new Vector2(1, 0.5f), Vector2.zero, new Vector2(165, 52));
+            planets.root.Place(new Vector2(0, 0.5f), Vector2.zero, new Vector2(110, 52));
+            lab.root.Place(new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(110, 52));
+            ranking.root.Place(new Vector2(1, 0.5f), Vector2.zero, new Vector2(110, 52));
 
-            In(titleBox, 0.05f, 30); In(bankPill, 0f, 10); In(settings.root, 0.02f, 10); In(language.root, 0.04f, 10);
-            In(goals.root, 0.08f, 20); In(info, 0.12f); In(play.root, 0.16f); In(grid, 0.22f);
+            In(titleBox, 0.05f, 30); In(bankPill, 0f, 10); In(settings.root, 0.02f, 10); In(language.root, 0.04f, 10); In(trophies.root, 0.06f, 10);
+            In(goals.root, 0.08f, 20); In(challenge.root, 0.1f, 20); In(info, 0.12f); In(play.root, 0.16f); In(grid, 0.22f);
             if (canContinue) In(continueRun.root, 0.2f);
             // Idle float runs on the title's children so it never fights the entrance tween on the box itself.
             foreach (RectTransform child in titleBox)
@@ -123,6 +142,7 @@ namespace PlanetDefender
             foreach (RectTransform child in titleBox) child.DOKill();
             play.juice.transform.DOKill(); play.juice.transform.localScale = Vector3.one;
             planets.juice.transform.DOKill(); planets.juice.transform.localScale = Vector3.one;
+            lab.juice.transform.DOKill(); lab.juice.transform.localScale = Vector3.one;
         }
     }
 
@@ -214,6 +234,11 @@ namespace PlanetDefender
             int bonus = planet.hp - 3;
             lives.text = Loc.F("lives", planet.hp) + (bonus > 0 ? $"  (+{bonus})" : "");
             passive.text = Loc.T("passive_" + planet.passive);
+            if (EconomyService.IsUnlocked(planet.id))
+            {
+                int mastery = MasteryService.Level(planet.id);
+                lives.text += $"  ·  <color={Palette.Tag(Palette.Gold)}>{Loc.F("mastery_level", mastery, MasteryService.MaxLevel)}</color>";
+            }
             lockBadge.gameObject.SetActive(!owned);
             if (owned)
             {

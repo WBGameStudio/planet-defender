@@ -148,21 +148,30 @@ namespace PlanetDefender
     // Music / sound / language. Shown from the main menu and from the pause screen.
     public sealed class SettingsScreen : UIScreen
     {
-        readonly UIKit.ButtonParts music, sound, haptics, language;
+        readonly UIKit.ButtonParts music, sound, haptics, language, removeAds, restore, privacy, signIn;
         readonly Image languageFlag;
         readonly RectTransform card;
         System.Action onClose;
 
         public SettingsScreen(Transform parent, GameManager game) : base(parent, "Settings", game, true, 0.94f)
         {
-            bool vibration = HapticsService.Supported;
-            card = Modal(column, vibration ? 478 : 410);
+            bool vibration = HapticsService.Supported, store = StoreService.Supported, social = SocialService.Supported;
+            int extra = (store ? 2 : 0) + (social ? 1 : 0) + (MobileAdsService.PrivacyOptionsRequired ? 1 : 0);
+            card = Modal(column, (vibration ? 478 : 410) + extra * 62);
             var title = UIKit.Text(card, "Title", Loc.T("settings"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
             title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -26), new Vector2(320, 36));
             music = Row("Music", -86, () => { var a = AudioService.Instance; a.MusicMuted = !a.MusicMuted; Refresh(); });
             sound = Row("Sound", -154, () => { var a = AudioService.Instance; a.SfxMuted = !a.SfxMuted; Refresh(); });
             if (vibration) haptics = Row("Haptics", -222, () => { HapticsService.Enabled = !HapticsService.Enabled; Refresh(); });
             language = Row("Language", vibration ? -290 : -222, game.OpenLanguage);
+            float y = vibration ? -358 : -290;
+            if (store)
+            {
+                removeAds = SmallRow("RemoveAds", ref y, StoreService.BuyRemoveAds, Palette.Buy);
+                restore = SmallRow("Restore", ref y, () => { restore.SetLabel(Loc.T("restoring")); StoreService.Restore(ok => restore.SetLabel(Loc.T(ok ? "restored" : "restore_failed"))); }, Palette.TextDim);
+            }
+            if (social) signIn = SmallRow("SignIn", ref y, SocialService.SignInManually, Palette.Plasma);
+            if (MobileAdsService.PrivacyOptionsRequired) privacy = SmallRow("Privacy", ref y, MobileAdsService.ShowPrivacyOptions, Palette.TextDim);
             languageFlag = UIKit.Image(language.face.transform, "Flag", UIKit.Assets.flags[0], Color.white);
             languageFlag.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(36, 24));
             language.label.rectTransform.Stretch(60, 16, 0, 0);
@@ -177,7 +186,29 @@ namespace PlanetDefender
             return b;
         }
 
+        UIKit.ButtonParts SmallRow(string name, ref float y, UnityEngine.Events.UnityAction action, Color color)
+        {
+            var b = UIKit.Button(card, name, "", ButtonStyle.Outline, color, new Vector2(302, 50), action, 13);
+            b.root.Place(new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(302, 50));
+            y -= 62;
+            return b;
+        }
+
         public void Open(System.Action closed) { onClose = closed; Show(); }
+
+        // Store state changes (price loaded, purchase finished) arrive while the card is open.
+        public void RefreshRows()
+        {
+            if (removeAds != null)
+            {
+                bool owned = SaveService.Data.adsRemoved;
+                removeAds.SetLabel(owned ? Loc.T("ads_removed") : StoreService.Busy ? Loc.T("ad_loading") : $"{Loc.T("remove_ads")}   {StoreService.Price}");
+                removeAds.SetInteractable(!owned && StoreService.Ready && !StoreService.Busy);
+            }
+            if (restore != null && string.IsNullOrEmpty(restore.label.text)) restore.SetLabel(Loc.T("restore"));
+            if (signIn != null) { signIn.SetLabel(SocialService.SignedIn ? Loc.T("signed_in") : Loc.T(Application.platform == RuntimePlatform.IPhonePlayer ? "sign_in_gc" : "sign_in_gpg")); signIn.SetInteractable(!SocialService.SignedIn); }
+            if (privacy != null) privacy.SetLabel(Loc.T("privacy"));
+        }
         protected override void OnShow() { Refresh(); In(card, 0f, 40, 0.9f); }
 
         void Refresh()
@@ -188,6 +219,8 @@ namespace PlanetDefender
             haptics?.SetLabel($"{Loc.T("vibration")}   {(HapticsService.Enabled ? Loc.T("on") : Loc.T("off"))}");
             language.SetLabel($"{Loc.T("language")}   {Loc.NativeNames[Mathf.Max(0, Loc.LanguageIndex)].ToUpperInvariant()}");
             languageFlag.sprite = UIKit.Assets.flags[Mathf.Max(0, Loc.LanguageIndex)];
+            if (restore != null) restore.SetLabel(Loc.T("restore"));
+            RefreshRows();
         }
     }
 

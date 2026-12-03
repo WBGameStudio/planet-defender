@@ -1,0 +1,157 @@
+using System;
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Callbacks;
+using UnityEngine;
+
+namespace PlanetDefender.EditorTools
+{
+    // Store build settings for Android and iOS (roadmap phase 4). Menu: Planet Defender → Configure Mobile Builds.
+    // Safe to run again. Leaves the web (Playgama) settings alone; signing keys and store ids stay with the developer.
+    public static class MobileBuildSetup
+    {
+        public const string BundleId = "games.whitebeard.planetdefender";
+        // Google's public AdMob test app ids; replace with the real ones from the AdMob console before release.
+        const string AdMobAndroidAppId = "ca-app-pub-3940256099942544~3347511713";
+        const string AdMobIosAppId = "ca-app-pub-3940256099942544~1458002511";
+        const string TrackingText = "Your data is used to show ads that are more relevant to you.";
+        const string GradleTemplates = "/PlaybackEngines/AndroidPlayer/Tools/GradleTemplates/";
+
+        [MenuItem("Planet Defender/Configure Mobile Builds")]
+        public static void Configure()
+        {
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
+            if (string.IsNullOrEmpty(PlayerSettings.bundleVersion) || PlayerSettings.bundleVersion == "0.1") PlayerSettings.bundleVersion = "1.0.0";
+            if (PlayerSettings.Android.bundleVersionCode < 1) PlayerSettings.Android.bundleVersionCode = 1;
+            if (string.IsNullOrEmpty(PlayerSettings.iOS.buildNumber) || PlayerSettings.iOS.buildNumber == "0") PlayerSettings.iOS.buildNumber = "1";
+
+            // Android: IL2CPP + ARM64 (Play's 64-bit rule), App Bundle, newest installed SDK, Android 7.1+.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            EditorUserBuildSettings.buildAppBundle = true;
+            PlayerSettings.Android.splitApplicationBinary = false;
+
+            // iOS 15+, IL2CPP is the only backend there.
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+
+            // Phones are locked to portrait at run time (GameManager.ApplyOrientation); tablets may rotate.
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = true;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+
+            CopyGradleTemplates();
+            ConfigureAdMob();
+            AssetDatabase.SaveAssets();
+            Debug.Log("PD_MOBILE_CONFIGURED " + BundleId);
+        }
+
+        // The External Dependency Manager writes AdMob / Play Games / Firebase libraries into these templates.
+        static void CopyGradleTemplates()
+        {
+            string from = EditorApplication.applicationContentsPath + GradleTemplates;
+            if (!Directory.Exists(from)) from = Path.GetDirectoryName(EditorApplication.applicationPath) + GradleTemplates;
+            const string to = "Assets/Plugins/Android/";
+            Directory.CreateDirectory(to);
+            foreach (var name in new[] { "mainTemplate.gradle", "gradleTemplate.properties", "settingsTemplate.gradle" })
+            {
+                string src = Path.Combine(from, name), dst = to + name;
+                if (!File.Exists(dst) && File.Exists(src)) File.Copy(src, dst);
+            }
+            AssetDatabase.Refresh();
+        }
+
+        // GoogleMobileAdsSettings is internal to the plugin, so it is set through reflection.
+        static void ConfigureAdMob()
+        {
+            var type = Type.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor");
+            var load = type?.GetMethod("LoadInstance", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            if (load == null) { Debug.LogWarning("AdMob settings type not found; set the app ids in Assets > Google Mobile Ads > Settings."); return; }
+            var settings = load.Invoke(null, null) as ScriptableObject;
+            if (settings == null) return;
+            void Set(string property, string value)
+            {
+                var p = type.GetProperty(property, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (p == null) return;
+                if (string.IsNullOrEmpty(p.GetValue(settings) as string)) p.SetValue(settings, value);
+            }
+            Set("GoogleMobileAdsAndroidAppId", AdMobAndroidAppId);
+            Set("GoogleMobileAdsIOSAppId", AdMobIosAppId);
+            Set("UserTrackingUsageDescription", TrackingText);
+            EditorUtility.SetDirty(settings);
+        }
+
+        // Test builds on demand (Planet Defender → Test Build Android). Release builds go through File → Build Profiles.
+        [MenuItem("Planet Defender/Test Build Android (APK)")]
+        public static void TestBuildAndroid()
+        {
+            bool bundle = EditorUserBuildSettings.buildAppBundle;
+            EditorUserBuildSettings.buildAppBundle = false;
+            try
+            {
+                Directory.CreateDirectory("Builds/Android");
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { PlanetDefenderBuilder.ScenePath },
+                    locationPathName = "Builds/Android/PlanetDefender-test.apk",
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.None,
+                });
+                Debug.Log($"PD_ANDROID_BUILD {report.summary.result} size={report.summary.totalSize} errors={report.summary.totalErrors}");
+            }
+            finally { EditorUserBuildSettings.buildAppBundle = bundle; }
+        }
+
+        [MenuItem("Planet Defender/Test Build iOS (Xcode project)")]
+        public static void TestBuildIos()
+        {
+            Directory.CreateDirectory("Builds/iOS");
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { PlanetDefenderBuilder.ScenePath },
+                locationPathName = "Builds/iOS/PlanetDefender",
+                target = BuildTarget.iOS,
+                targetGroup = BuildTargetGroup.iOS,
+                options = BuildOptions.None,
+            });
+            Debug.Log($"PD_IOS_BUILD {report.summary.result} errors={report.summary.totalErrors}");
+        }
+
+#if UNITY_IOS
+        // Xcode project: iCloud key-value storage (cloud save), Game Center, In-App Purchase, the frameworks PDNative.mm
+        // uses, and the export-compliance flag (the game uses no encryption beyond the system's HTTPS).
+        [PostProcessBuild(900)]
+        public static void OnPostprocessIos(BuildTarget target, string path)
+        {
+            if (target != BuildTarget.iOS) return;
+            string projectPath = UnityEditor.iOS.Xcode.PBXProject.GetPBXProjectPath(path);
+            var project = new UnityEditor.iOS.Xcode.PBXProject();
+            project.ReadFromFile(projectPath);
+            string main = project.GetUnityMainTargetGuid(), framework = project.GetUnityFrameworkTargetGuid();
+            project.AddFrameworkToProject(framework, "AppTrackingTransparency.framework", true);
+            project.AddFrameworkToProject(framework, "StoreKit.framework", false);
+            project.WriteToFile(projectPath);
+
+            var caps = new UnityEditor.iOS.Xcode.ProjectCapabilityManager(projectPath, "Unity-iPhone/PlanetDefender.entitlements", null, main);
+            caps.AddiCloud(true, false, false, false, null);
+            caps.AddGameCenter();
+            caps.AddInAppPurchase();
+            caps.WriteToFile();
+
+            string plistPath = Path.Combine(path, "Info.plist");
+            var plist = new UnityEditor.iOS.Xcode.PlistDocument();
+            plist.ReadFromFile(plistPath);
+            plist.root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
+            plist.WriteToFile(plistPath);
+        }
+#endif
+    }
+}

@@ -136,6 +136,7 @@ namespace PlanetDefender.EditorTools
             {
                 case 0:
                     game = UnityEngine.Object.FindAnyObjectByType<GameManager>();
+                    if (game != null && game.State == GameState.Title) { game.UI.Title.Hide(true); game.EnterMenu(); Wait(0.5); return; }
                     if (game == null || game.State != GameState.Menu) { Wait(0.2); return; }
                     PlaygamaBridgeAdapter.SkipAdsForTests = true;
                     SaveService.Data.tutorialDone = true;

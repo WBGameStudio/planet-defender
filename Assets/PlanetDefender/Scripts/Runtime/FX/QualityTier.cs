@@ -5,11 +5,27 @@ namespace PlanetDefender
     // Two graphics tiers. Weak phones start on Low (little RAM); any device drops to Low for the rest of the session
     // when play runs under SlowFps for two measuring windows in a row. Low turns bloom off, drops the backdrop's
     // dust layers (the most expensive full-screen work) and, when memory is the reason, halves texture resolution.
-    // Render scale stays at 1: the UI is drawn by the same camera, and a lower scale blurs every label.
+    // Phones also render below their native resolution (CapResolution): every pixel here runs the nebula, planet and
+    // bloom shaders, and a 1080p-1440p panel costs two to four times a 900-pixel-wide frame for no visible gain.
     public sealed class QualityTier : MonoBehaviour
     {
         const int LowMemoryMb = 3000;
-        const float Window = 5f, SlowFps = 45f;
+        const float Window = 3f, SlowFps = 52f;
+        public const int PhoneShortSide = 900, LowShortSide = 720;
+        static int nativeWidth, nativeHeight;
+        static bool capped;
+
+        // Phones only (portrait-locked): renders at shortSide pixels across, scaled up by the display.
+        public static void CapResolution(int shortSide)
+        {
+            if (!Application.isMobilePlatform) return;
+            if (nativeWidth == 0) { nativeWidth = Screen.width; nativeHeight = Screen.height; }
+            int native = Mathf.Min(nativeWidth, nativeHeight);
+            if (native <= shortSide) return;
+            float k = shortSide / (float)native;
+            Screen.SetResolution(Mathf.RoundToInt(nativeWidth * k), Mathf.RoundToInt(nativeHeight * k), true);
+            capped = true;
+        }
         static readonly int LowDetail = Shader.PropertyToID("_PD_LowDetail");
 
         public static bool Low { get; private set; }
@@ -24,6 +40,9 @@ namespace PlanetDefender
             this.game = game; this.juice = juice;
             Low = false;
             Shader.SetGlobalFloat(LowDetail, 0f);
+            // 60 fps everywhere: no vsync divider (ignored on phones anyway), the frame cap does the pacing.
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
             bool mobile = Application.isMobilePlatform || PlaygamaBridgeAdapter.IsMobile;
             int memory = SystemInfo.systemMemorySize;
             if (mobile && memory > 0 && memory < LowMemoryMb)
@@ -50,6 +69,7 @@ namespace PlanetDefender
             if (Low) return;
             Low = true;
             juice?.SetBloom(false);
+            if (capped) CapResolution(LowShortSide);
             Shader.SetGlobalFloat(LowDetail, 1f);
             Debug.Log("PD_QUALITY_LOW " + reason);
             PlaygamaBridgeAdapter.Analytics("quality_low", new System.Collections.Generic.Dictionary<string, object> { { "reason", reason } });

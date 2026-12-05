@@ -8,7 +8,7 @@ namespace PlanetDefender
 {
     // GDD §14 state machine: BOOT → MENU → RUNNING ↔ LEVEL_UP → RUNNING → REVIVE_OFFER → RUNNING | GAME_OVER → MENU.
     // PAUSED and ads freeze whatever state they interrupt.
-    public enum GameState { Boot, Menu, Shop, Running, LevelUp, Paused, ReviveOffer, GameOver }
+    public enum GameState { Boot, Menu, Shop, Running, LevelUp, Paused, ReviveOffer, GameOver, Title }
 
     public sealed partial class GameManager : MonoBehaviour
     {
@@ -110,9 +110,14 @@ namespace PlanetDefender
                 bool newPlayer = IsNewPlayer;
                 PlaygamaBridgeAdapter.Analytics("session_start", new Dictionary<string, object>
                     { { "planet", save.selectedPlanet }, { "bank", save.bankGold }, { "new_player", newPlayer }, { "mobile", PlaygamaBridgeAdapter.IsMobile } });
-                // A new player's first screen is the game itself, not a menu with six choices.
+#if UNITY_WEBGL && !UNITY_EDITOR
+                // Web (Playgama): a new player's first screen is the game itself, not a menu with six choices.
                 if (newPlayer) StartRun(RunState.Fresh(Config.Planet(save.selectedPlanet)), false);
                 else EnterMenu();
+#else
+                // Mobile: every launch opens on the title screen; one tap leads into the first run or the menu.
+                EnterTitle();
+#endif
             }
             catch (Exception e)
             {
@@ -231,6 +236,45 @@ namespace PlanetDefender
             Juice.SetBaseSize(size);
             background.position = new Vector3(0, 0, 5);
             background.localScale = new Vector3(size * 2f * aspect + 4f, size * 2f + 4f, 1);
+        }
+
+        // ------------------------------------------------------------------ title
+
+        const float TitleScale = 4.4f, TitleHorizon = 0.34f;   // the horizon's top sits a third of the way up the screen
+
+        // The opening shot: the planet as a horizon rising from the bottom of the screen, the logo above it.
+        public void EnterTitle()
+        {
+            State = GameState.Title;
+            TimeController.ResetAll();
+            Juice.ResetEffects();
+            Arena.EndRun();
+            Arena.ClearField();
+            Arena.ShowPlanet(Config.Planet(SaveService.Data.selectedPlanet), false, idle: true);
+            SetBackdrop(0, 0f);
+            ShowFarPlanets(false, 0f);
+            var t = Arena.Planet.transform;
+            t.DOKill();
+            t.localScale = Vector3.one * TitleScale;
+            FrameCamera(true);
+            float half = mainCamera.orthographicSize;
+            var pose = new Vector3(0, -half + 2f * half * TitleHorizon - Config.player.planetRadius * TitleScale, 0);
+            t.position = pose + new Vector3(0, -2.2f, 0);
+            t.DOMove(pose, 2.6f).SetEase(Ease.OutCubic).SetUpdate(true);
+            UI.HideAll();
+            UI.Title.Show();
+            AudioService.Instance?.PlayMusic(Music.Menu);
+        }
+
+        public void LeaveTitle()
+        {
+            if (State != GameState.Title) return;
+            AudioService.Instance?.Play(Sfx.Unlock, 0.7f);
+            HapticsService.Play(Haptic.Medium);
+            Juice.BloomPulse(0.8f, 0.5f);
+            UI.Title.Hide();
+            if (IsNewPlayer) StartRun(RunState.Fresh(Config.Planet(SaveService.Data.selectedPlanet)), false);
+            else EnterMenu();
         }
 
         // ------------------------------------------------------------------ menu & shop

@@ -268,7 +268,8 @@ namespace PlanetDefender.EditorTools
         static IEnumerator Shots()
         {
             GameManager game = null;
-            while ((game = UnityEngine.Object.FindAnyObjectByType<GameManager>()) == null || game.State != GameState.Menu) yield return 0.2;
+            while ((game = UnityEngine.Object.FindAnyObjectByType<GameManager>()) == null || (game.State != GameState.Menu && game.State != GameState.Title)) yield return 0.2;
+            if (game.State == GameState.Title) { game.UI.Title.Hide(true); game.EnterMenu(); yield return 0.8; }
             PlaygamaBridgeAdapter.SkipAdsForTests = true;
             yield return 1.0;
             int done = 0;

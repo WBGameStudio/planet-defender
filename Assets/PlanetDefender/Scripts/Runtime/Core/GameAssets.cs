@@ -32,7 +32,8 @@ namespace PlanetDefender
         [Header("Audio / Text / Post")]
         public AudioLibrary audio;
         public TMP_FontAsset font;
-        public TMP_FontAsset titleFont;   // Orbitron Bold (OFL), for titles and large numbers; Latin only
+        public TMP_FontAsset titleFont;   // Exo 2 ExtraBold (OFL): titles and large numbers, in all four languages
+        public TMP_FontAsset boldFont;    // Exo 2 Bold: small bold labels (font itself is Exo 2 Medium)
         public VolumeProfile volumeProfile;
 
         static GameAssets cached;

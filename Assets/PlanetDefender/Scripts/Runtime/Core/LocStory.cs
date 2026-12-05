@@ -14,7 +14,7 @@ namespace PlanetDefender
             {"next_goal","NEXT GOAL"},{"planet_affordable","YOU CAN BUY IT"},{"stat_score","SCORE"},{"stat_time","TIME"},{"stat_sector","SECTOR"},{"stat_gold","GOLD"},{"version","Version {0}"},
             {"privacy_policy","PRIVACY POLICY"},{"credits","CREDITS"},{"credits_planets","Planet maps"},{"credits_sound","Sound and music"},{"credits_fonts","Fonts"},{"credits_code","Libraries"},
             // Pre-launch features: level-up reroll, core crystals after a boss, planet rescue goal.
-            {"tap_to_start","TAP TO START"},{"title_tagline","A shattered comet is falling on the Solar System.\nHold the line, Commander."},{"reroll","NEW CARDS"},{"take","TAKE"},{"crystal_title","CORE CRYSTAL"},{"crystal_pick","Pick one for this run"},
+            {"tap_to_start","TAP TO START"},{"title_tagline","A shattered comet is falling on the Solar System.\nHold the line, Commander."},{"sector_short","SECTOR {0}  ·  {1}"},{"rescued_short","SAVED"},{"stat_kills","METEORS"},{"bank_sub","earned {0}  ·  spent {1}"},{"reroll","NEW CARDS"},{"take","TAKE"},{"crystal_title","CORE CRYSTAL"},{"crystal_pick","Pick one for this run"},
             {"radio_crystal","Crystal installed. The satellite is humming, Commander."},
             {"cr_c_fury","Fury Crystal"},{"cr_c_fury_d","Fire 15% faster."},{"cr_c_power","Power Crystal"},{"cr_c_power_d","+20% damage."},
             {"cr_c_lance","Lance Crystal"},{"cr_c_lance_d","Shots pierce one more meteor."},{"cr_c_frost","Frost Crystal"},{"cr_c_frost_d","Meteors fall 12% slower."},
@@ -64,7 +64,7 @@ namespace PlanetDefender
             // UI/UX pass: menu cards, planet card, pause summary, settings footer.
             {"next_goal","SIRADAKİ HEDEF"},{"planet_affordable","SATIN ALABİLİRSİN"},{"stat_score","PUAN"},{"stat_time","SÜRE"},{"stat_sector","SEKTÖR"},{"stat_gold","ALTIN"},{"version","Sürüm {0}"},
             {"privacy_policy","GİZLİLİK POLİTİKASI"},{"credits","KÜNYE"},{"credits_planets","Gezegen haritaları"},{"credits_sound","Ses ve müzik"},{"credits_fonts","Yazı tipleri"},{"credits_code","Kütüphaneler"},
-            {"tap_to_start","BAŞLAMAK İÇİN DOKUN"},{"title_tagline","Parçalanan bir kuyruklu yıldız Güneş Sistemi'ne yağıyor.\nHattı tut, komutan."},{"reroll","YENİ KARTLAR"},{"take","AL"},{"crystal_title","ÇEKİRDEK KRİSTALİ"},{"crystal_pick","Bu oyun için birini seç"},
+            {"tap_to_start","BAŞLAMAK İÇİN DOKUN"},{"title_tagline","Parçalanan bir kuyruklu yıldız Güneş Sistemi'ne yağıyor.\nHattı tut, komutan."},{"sector_short","SEKTÖR {0}  ·  {1}"},{"rescued_short","KURTARILDI"},{"stat_kills","METEOR"},{"bank_sub","kazanılan {0}  ·  harcanan {1}"},{"reroll","YENİ KARTLAR"},{"take","AL"},{"crystal_title","ÇEKİRDEK KRİSTALİ"},{"crystal_pick","Bu oyun için birini seç"},
             {"radio_crystal","Kristal yerleştirildi. Uydu güç topluyor, komutan."},
             {"cr_c_fury","Öfke Kristali"},{"cr_c_fury_d","%15 daha hızlı ateş."},{"cr_c_power","Güç Kristali"},{"cr_c_power_d","+%20 hasar."},
             {"cr_c_lance","Mızrak Kristali"},{"cr_c_lance_d","Atışlar bir meteor daha deler."},{"cr_c_frost","Ayaz Kristali"},{"cr_c_frost_d","Meteorlar %12 daha yavaş düşer."},
@@ -114,7 +114,7 @@ namespace PlanetDefender
             // UI/UX pass: menu cards, planet card, pause summary, settings footer.
             {"next_goal","СЛЕДУЮЩАЯ ЦЕЛЬ"},{"planet_affordable","МОЖНО КУПИТЬ"},{"stat_score","СЧЁТ"},{"stat_time","ВРЕМЯ"},{"stat_sector","СЕКТОР"},{"stat_gold","ЗОЛОТО"},{"version","Версия {0}"},
             {"privacy_policy","ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ"},{"credits","АВТОРЫ"},{"credits_planets","Карты планет"},{"credits_sound","Звук и музыка"},{"credits_fonts","Шрифты"},{"credits_code","Библиотеки"},
-            {"tap_to_start","КОСНИТЕСЬ, ЧТОБЫ НАЧАТЬ"},{"title_tagline","Осколки кометы падают на Солнечную систему.\nДержите оборону, командир."},{"reroll","НОВЫЕ КАРТЫ"},{"take","ВЗЯТЬ"},{"crystal_title","КРИСТАЛЛ ЯДРА"},{"crystal_pick","Выберите один на этот забег"},
+            {"tap_to_start","КОСНИТЕСЬ, ЧТОБЫ НАЧАТЬ"},{"title_tagline","Осколки кометы падают на Солнечную систему.\nДержите оборону, командир."},{"sector_short","СЕКТОР {0}  ·  {1}"},{"rescued_short","СПАСЕНА"},{"stat_kills","МЕТЕОРЫ"},{"bank_sub","получено {0}  ·  потрачено {1}"},{"reroll","НОВЫЕ КАРТЫ"},{"take","ВЗЯТЬ"},{"crystal_title","КРИСТАЛЛ ЯДРА"},{"crystal_pick","Выберите один на этот забег"},
             {"radio_crystal","Кристалл установлен. Спутник набирает мощь, командир."},
             {"cr_c_fury","Кристалл ярости"},{"cr_c_fury_d","Стрельба на 15% быстрее."},{"cr_c_power","Кристалл силы"},{"cr_c_power_d","+20% урона."},
             {"cr_c_lance","Кристалл-копьё"},{"cr_c_lance_d","Выстрелы пробивают ещё один метеор."},{"cr_c_frost","Кристалл стужи"},{"cr_c_frost_d","Метеоры падают на 12% медленнее."},
@@ -164,7 +164,7 @@ namespace PlanetDefender
             // UI/UX pass: menu cards, planet card, pause summary, settings footer.
             {"next_goal","PRÓXIMO OBJETIVO"},{"planet_affordable","PUEDES COMPRARLO"},{"stat_score","PUNTOS"},{"stat_time","TIEMPO"},{"stat_sector","SECTOR"},{"stat_gold","ORO"},{"version","Versión {0}"},
             {"privacy_policy","POLÍTICA DE PRIVACIDAD"},{"credits","CRÉDITOS"},{"credits_planets","Mapas de planetas"},{"credits_sound","Sonido y música"},{"credits_fonts","Fuentes"},{"credits_code","Bibliotecas"},
-            {"tap_to_start","TOCA PARA EMPEZAR"},{"title_tagline","Un cometa hecho pedazos cae sobre el Sistema Solar.\nResiste, comandante."},{"reroll","NUEVAS CARTAS"},{"take","TOMAR"},{"crystal_title","CRISTAL DEL NÚCLEO"},{"crystal_pick","Elige uno para esta partida"},
+            {"tap_to_start","TOCA PARA EMPEZAR"},{"title_tagline","Un cometa hecho pedazos cae sobre el Sistema Solar.\nResiste, comandante."},{"sector_short","SECTOR {0}  ·  {1}"},{"rescued_short","SALVADO"},{"stat_kills","METEOROS"},{"bank_sub","ganado {0}  ·  gastado {1}"},{"reroll","NUEVAS CARTAS"},{"take","TOMAR"},{"crystal_title","CRISTAL DEL NÚCLEO"},{"crystal_pick","Elige uno para esta partida"},
             {"radio_crystal","Cristal instalado. El satélite está cargado, comandante."},
             {"cr_c_fury","Cristal de furia"},{"cr_c_fury_d","Disparas un 15% más rápido."},{"cr_c_power","Cristal de poder"},{"cr_c_power_d","+20% de daño."},
             {"cr_c_lance","Cristal lanza"},{"cr_c_lance_d","Los disparos atraviesan un meteoro más."},{"cr_c_frost","Cristal de escarcha"},{"cr_c_frost_d","Los meteoros caen un 12% más lento."},

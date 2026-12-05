@@ -17,6 +17,8 @@ namespace PlanetDefender
         readonly RectTransform pointer;
         readonly TextMeshProUGUI pointerText;
         readonly TextMeshProUGUI sectorLine, missionLine, rescueLine, bannerTitle, bannerBody;
+        readonly RectTransform rescueBar;
+        readonly Image rescueFill;
         readonly RectTransform banner;
         readonly CanvasGroup bannerGroup;
         readonly Queue<(string title, string body, Color color, bool fromBottom)> banners = new Queue<(string, string, Color, bool)>();
@@ -81,16 +83,24 @@ namespace PlanetDefender
             combo = UIKit.Text(top, "Combo", "", 14, Palette.Plasma, TextAlignmentOptions.Left, true, 1);
             LeftOfCorner(combo.rectTransform, -90, 20);
             combo.textWrappingMode = TextWrappingModes.NoWrap;
-            sectorLine = UIKit.Text(top, "Sector", "", 11, Palette.PlasmaSoft, TextAlignmentOptions.Left, true, 1);
+            // Under the score: sector + countdown, the evacuation bar (planet rescue goal), then the nearest mission.
+            sectorLine = UIKit.Text(top, "Sector", "", 12, Palette.PlasmaSoft, TextAlignmentOptions.Left, true, 1);
             LeftOfCorner(sectorLine.rectTransform, -112, 16);
-            sectorLine.enableAutoSizing = true; sectorLine.fontSizeMin = 8; sectorLine.fontSizeMax = 11; sectorLine.textWrappingMode = TextWrappingModes.NoWrap;
+            sectorLine.enableAutoSizing = true; sectorLine.fontSizeMin = 9; sectorLine.fontSizeMax = 12; sectorLine.textWrappingMode = TextWrappingModes.NoWrap;
+            rescueBar = UIKit.Rect(top, "RescueBar");
+            rescueBar.anchorMin = rescueBar.anchorMax = new Vector2(0, 1); rescueBar.pivot = new Vector2(0, 1);
+            rescueBar.anchoredPosition = new Vector2(0, -135); rescueBar.sizeDelta = new Vector2(132, 6);
+            var rescueTrack = UIKit.Image(rescueBar, "Track", UIKit.Assets.pill, Palette.Panel.WithAlpha(0.9f), true); rescueTrack.rectTransform.Stretch();
+            rescueFill = UIKit.Image(rescueBar, "Fill", UIKit.Assets.pill, Palette.Buy, true);
+            rescueFill.rectTransform.anchorMin = Vector2.zero; rescueFill.rectTransform.anchorMax = new Vector2(0, 1); rescueFill.rectTransform.pivot = new Vector2(0, 0.5f);
+            rescueFill.rectTransform.offsetMin = Vector2.zero; rescueFill.rectTransform.offsetMax = Vector2.zero;
+            rescueLine = UIKit.Text(top, "Rescue", "", 11, Palette.Buy, TextAlignmentOptions.Left, true, 0);
+            rescueLine.rectTransform.anchorMin = rescueLine.rectTransform.anchorMax = new Vector2(0, 1); rescueLine.rectTransform.pivot = new Vector2(0, 1);
+            rescueLine.rectTransform.anchoredPosition = new Vector2(140, -130); rescueLine.rectTransform.sizeDelta = new Vector2(110, 16);
+            rescueLine.textWrappingMode = TextWrappingModes.NoWrap;
             missionLine = UIKit.Text(top, "Mission", "", 11, Palette.TextDim, TextAlignmentOptions.Left, false, 0);
-            LeftOfCorner(missionLine.rectTransform, -130, 16);
-            missionLine.enableAutoSizing = true; missionLine.fontSizeMin = 8; missionLine.fontSizeMax = 11; missionLine.textWrappingMode = TextWrappingModes.NoWrap;
-            // Planet rescue: how much of the evacuation target this run has flown out.
-            rescueLine = UIKit.Text(top, "Rescue", "", 10, Palette.Buy, TextAlignmentOptions.Left, true, 1);
-            LeftOfCorner(rescueLine.rectTransform, -148, 14);
-            rescueLine.enableAutoSizing = true; rescueLine.fontSizeMin = 7; rescueLine.fontSizeMax = 10; rescueLine.textWrappingMode = TextWrappingModes.NoWrap;
+            LeftOfCorner(missionLine.rectTransform, -148, 16);
+            missionLine.enableAutoSizing = true; missionLine.fontSizeMin = 9; missionLine.fontSizeMax = 11; missionLine.textWrappingMode = TextWrappingModes.NoWrap;
 
             bossName = UIKit.Text(top, "BossName", "", 11, new Color(1f, 0.45f, 0.3f), TextAlignmentOptions.Left, true, 2);
             LeftOfCorner(bossName.rectTransform, -110, 16);
@@ -213,6 +223,7 @@ namespace PlanetDefender
                 sectorLine.gameObject.SetActive(!on);
                 missionLine.gameObject.SetActive(!on);
                 rescueLine.gameObject.SetActive(!on);
+                rescueBar.gameObject.SetActive(!on && game.Run != null && game.Run.RescueTarget > 0);
                 if (on)
                 {
                     bossName.text = Loc.F("boss_name", arena.BossIndex + 1);
@@ -277,12 +288,15 @@ namespace PlanetDefender
             if (Time.unscaledTime < nextGoalRefresh) return;
             nextGoalRefresh = Time.unscaledTime + 0.25f;
             int left = Mathf.CeilToInt(game.Config.SectorTime(run.sectorsPassed) - run.elapsed);
-            sectorLine.text = Loc.F("sector_line", run.sectorsPassed + 1, UIKit.Clock(left), UIKit.Num(game.Config.SectorBonus(run.sectorsPassed)));
+            sectorLine.text = Loc.F("sector_short", run.sectorsPassed + 1, UIKit.Clock(left));
             var mission = MissionService.Closest();
             missionLine.text = mission != null ? $"{mission.Title}  <color={Palette.Tag(Palette.Text)}>{mission.Progress}</color>" : "";
-            rescueLine.text = run.RescueTarget <= 0 ? ""
-                : run.rescued ? UIKit.Caps(Loc.T("rescued_line"))
-                : UIKit.Caps(Loc.F("rescue_line", Mathf.FloorToInt(run.RescueProgress * 100f), UIKit.People(run.evacuated), UIKit.People(run.RescueTarget)));
+            bool goal = run.RescueTarget > 0;
+            if (!bossShown) rescueBar.gameObject.SetActive(goal);
+            rescueFill.rectTransform.anchorMax = new Vector2(run.rescued ? 1f : run.RescueProgress, 1);
+            rescueFill.color = run.rescued ? Palette.Gold : Palette.Buy;
+            rescueLine.color = run.rescued ? Palette.Gold : Palette.Buy;
+            rescueLine.text = !goal ? "" : run.rescued ? UIKit.Caps(Loc.T("rescued_short")) : Loc.F("percent", Mathf.FloorToInt(run.RescueProgress * 100f));
         }
 
         protected override void OnShow()
@@ -470,6 +484,7 @@ namespace PlanetDefender
             sectorLine.gameObject.SetActive(true);
             missionLine.gameObject.SetActive(true);
             rescueLine.gameObject.SetActive(true);
+            rescueBar.gameObject.SetActive(true);
         }
     }
 
@@ -486,7 +501,7 @@ namespace PlanetDefender
         readonly List<(RectTransform card, UIKit.ButtonParts buy, UpgradeOffer offer, Image border)> rows = new List<(RectTransform, UIKit.ButtonParts, UpgradeOffer, Image)>();
         bool locked, adOffered, crystalMode, gift, rerolling;
 
-        public LevelUpScreen(Transform parent, GameManager game) : base(parent, "LevelUp", game, true, 0.92f)
+        public LevelUpScreen(Transform parent, GameManager game) : base(parent, "LevelUp", game, true, 0.965f)
         {
             header = UIKit.Rect(column, "Header");
             header.Place(new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(390, 120));
@@ -861,7 +876,9 @@ namespace PlanetDefender
     // Game over (design board "Game over"): score count-up, new-best badge, run stats, banked gold.
     public sealed class GameOverScreen : UIScreen
     {
-        readonly TextMeshProUGUI score, kills, level, earned, spent, banked, runLine, extrasLine;
+        readonly TextMeshProUGUI score, kills, level, time, sector, bankSub, banked, runLine, extrasLine, evacLabel;
+        readonly RectTransform evacBox;
+        readonly Image evacFill;
         readonly UIKit.ButtonParts share;
         readonly RectTransform title, badge, stats, bankBox, buttons, goalsBox;
         readonly UIKit.ButtonParts ranking, planets, doubleGold;
@@ -872,30 +889,47 @@ namespace PlanetDefender
         {
             title = UIKit.Text(column, "Title", Loc.T("game_over"), 30, Palette.Danger, TextAlignmentOptions.Center, true, 3).rectTransform;
             title.Place(new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(390, 36));
-            score = UIKit.Text(column, "Score", "0", 48, Palette.Text, TextAlignmentOptions.Center, true);
-            score.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -62), new Vector2(390, 50));
-            // One line (time · sector · to best), or two when the evacuation line sits above it.
-            runLine = UIKit.Text(column, "RunLine", "", 13, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
-            runLine.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -112), new Vector2(370, 30));
+            score = UIKit.Text(column, "Score", "0", 56, Palette.Text, TextAlignmentOptions.Center, true);
+            score.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -58), new Vector2(390, 60));
+            // The story's result: how far the evacuation got, as a bar; gold and full once the planet is saved.
+            evacBox = UIKit.Rect(column, "Evac");
+            evacBox.Place(new Vector2(0.5f, 1), new Vector2(0, -120), new Vector2(260, 26));
+            evacLabel = UIKit.Text(evacBox, "Label", "", 11, Palette.Buy, TextAlignmentOptions.Center, true, 1);
+            evacLabel.rectTransform.Place(new Vector2(0.5f, 1), Vector2.zero, new Vector2(340, 16));
+            evacLabel.textWrappingMode = TextWrappingModes.NoWrap; evacLabel.enableAutoSizing = true; evacLabel.fontSizeMin = 8; evacLabel.fontSizeMax = 11;
+            var evacTrack = UIKit.Image(evacBox, "Track", UIKit.Assets.pill, Palette.Panel, true);
+            evacTrack.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(260, 6));
+            evacFill = UIKit.Image(evacTrack.transform, "Fill", UIKit.Assets.pill, Palette.Buy, true);
+            evacFill.rectTransform.anchorMin = Vector2.zero; evacFill.rectTransform.anchorMax = new Vector2(0, 1); evacFill.rectTransform.pivot = new Vector2(0, 0.5f);
+            evacFill.rectTransform.offsetMin = Vector2.zero; evacFill.rectTransform.offsetMax = Vector2.zero;
+            runLine = UIKit.Text(column, "RunLine", "", 12, Palette.TextDim, TextAlignmentOptions.Center, false, 1);
+            runLine.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -150), new Vector2(370, 18));
             runLine.enableAutoSizing = true; runLine.fontSizeMin = 10; runLine.fontSizeMax = 13; runLine.textWrappingMode = TextWrappingModes.NoWrap;
             badge = UIKit.Rect(column, "Badge");
             badge.Place(new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(120, 24));
             var badgeBg = UIKit.Image(badge, "Bg", UIKit.Assets.pill, Palette.Gold, true); badgeBg.rectTransform.Stretch();
             var badgeText = UIKit.Text(badge, "Text", Loc.T("new_best"), 12, Palette.Void, TextAlignmentOptions.Center, true, 2); badgeText.rectTransform.Stretch();
 
+            // Four tiles in one row: value over a short label.
             stats = UIKit.Panel(column, "Stats", Palette.Panel, Palette.Line).rectTransform;
-            stats.Place(new Vector2(0.5f, 1), new Vector2(0, -144), new Vector2(350, 112));
-            kills = Stat(stats, Loc.T("meteors_destroyed"), new Vector2(0, 1), Palette.Text);
-            level = Stat(stats, Loc.T("reached_level"), new Vector2(1, 1), Palette.Xp);
-            earned = Stat(stats, Loc.T("gold_earned"), new Vector2(0, 0), Palette.Gold);
-            spent = Stat(stats, Loc.T("gold_spent"), new Vector2(1, 0), Palette.TextDim);
+            stats.Place(new Vector2(0.5f, 1), new Vector2(0, -176), new Vector2(350, 66));
+            kills = Tile(stats, 0, Loc.T("stat_kills"), Palette.Text);
+            level = Tile(stats, 1, Loc.T("level"), Palette.Xp);
+            time = Tile(stats, 2, Loc.T("stat_time"), Palette.Text);
+            sector = Tile(stats, 3, Loc.T("stat_sector"), Palette.PlasmaSoft);
 
+            // The gold that goes home, with what was earned and spent on the way as a footnote.
             bankBox = UIKit.Panel(column, "Bank", Palette.Deep, Palette.Gold).rectTransform;
-            bankBox.Place(new Vector2(0.5f, 1), new Vector2(0, -262), new Vector2(350, 50));
+            bankBox.Place(new Vector2(0.5f, 1), new Vector2(0, -250), new Vector2(350, 60));
+            var bankCoin = UIKit.Image(bankBox, "Coin", UIKit.Assets.coin, Palette.Gold);
+            bankCoin.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(22, 22));
             var bl = UIKit.Text(bankBox, "Label", Loc.T("banked"), 13, Palette.Text, TextAlignmentOptions.Left, true, 2);
-            bl.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(160, 24));
-            banked = UIKit.Text(bankBox, "Value", "+0", 24, Palette.Gold, TextAlignmentOptions.Right, true);
-            banked.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-18, 0), new Vector2(160, 30));
+            bl.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(50, 8), new Vector2(170, 20));
+            bankSub = UIKit.Text(bankBox, "Sub", "", 10, Palette.TextDim, TextAlignmentOptions.Left, false, 0);
+            bankSub.rectTransform.Place(new Vector2(0, 0.5f), new Vector2(50, -10), new Vector2(200, 16));
+            bankSub.textWrappingMode = TextWrappingModes.NoWrap; bankSub.enableAutoSizing = true; bankSub.fontSizeMin = 8; bankSub.fontSizeMax = 10;
+            banked = UIKit.Text(bankBox, "Value", "+0", 26, Palette.Gold, TextAlignmentOptions.Right, true);
+            banked.rectTransform.Place(new Vector2(1, 0.5f), new Vector2(-18, 0), new Vector2(130, 32));
 
             doubleGold = UIKit.Button(column, "DoubleGold", "", ButtonStyle.Buy, Palette.Buy, new Vector2(350, 46), game.WatchDoubleGold, 15);
             doubleGold.root.Place(new Vector2(0.5f, 1), new Vector2(0, -318), new Vector2(350, 46));
@@ -920,6 +954,25 @@ namespace PlanetDefender
             menu.root.Place(new Vector2(0, 1), new Vector2(20, -20), new Vector2(44, 44));
         }
 
+        static TextMeshProUGUI Tile(RectTransform parent, int index, string label, Color color)
+        {
+            var cell = UIKit.Rect(parent, label);
+            cell.anchorMin = new Vector2(index * 0.25f, 0); cell.anchorMax = new Vector2(index * 0.25f + 0.25f, 1);
+            cell.offsetMin = cell.offsetMax = Vector2.zero;
+            if (index > 0)
+            {
+                var divider = UIKit.Image(cell, "Divider", null, Palette.Line);
+                divider.rectTransform.anchorMin = new Vector2(0, 0.22f); divider.rectTransform.anchorMax = new Vector2(0, 0.78f);
+                divider.rectTransform.sizeDelta = new Vector2(1, 0); divider.rectTransform.anchoredPosition = Vector2.zero;
+            }
+            var v = UIKit.Text(cell, "Value", "0", 20, color, TextAlignmentOptions.Center, true);
+            v.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(84, 26));
+            var l = UIKit.Text(cell, "Label", UIKit.Caps(label), 9, Palette.TextDim, TextAlignmentOptions.Center, true, 1);
+            l.rectTransform.Place(new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(84, 14));
+            l.textWrappingMode = TextWrappingModes.NoWrap; l.enableAutoSizing = true; l.fontSizeMin = 7; l.fontSizeMax = 9;
+            return v;
+        }
+
         static TextMeshProUGUI Stat(RectTransform parent, string label, Vector2 corner, Color color)
         {
             var cell = UIKit.Rect(parent, label);
@@ -942,23 +995,25 @@ namespace PlanetDefender
             ranking.root.Place(new Vector2(1, 0), Vector2.zero, new Vector2(169, 50));
             score.text = "0";
             kills.text = UIKit.Num(run.kills); level.text = run.level.ToString();
-            earned.text = UIKit.Num(run.goldEarned); spent.text = UIKit.Num(run.goldSpent);
+            time.text = UIKit.Clock(Mathf.FloorToInt(run.elapsed)); sector.text = (run.sectorsPassed + 1).ToString();
+            bankSub.text = Loc.F("bank_sub", UIKit.Num(run.goldEarned), UIKit.Num(run.goldSpent));
             banked.text = "+0";
             bankedShown = settlement.banked;
             badge.gameObject.SetActive(false);
             var data = SaveService.Data;
-            string line = Loc.F("run_line", UIKit.Clock(Mathf.FloorToInt(run.elapsed)), run.sectorsPassed + 1);
-            if (!settlement.newBest && data.bestScore > run.score) line += "  ·  " + Loc.F("to_best", UIKit.Num(data.bestScore - run.score));
-            if (run.IsChallenge) line = Loc.T("challenge_title") + "  ·  " + line;
-            // The story's measure of the run: people flown out while the planet held.
-            if (run.evacuated >= 1)
-            {
-                string evac = UIKit.Caps(Loc.F("evacuated", UIKit.People(run.evacuated)));
-                if (run.rescued) evac = UIKit.Caps(Loc.T("rescued_line")) + "  ·  " + evac;
-                else if (run.RescueTarget > 0) evac += " (" + Loc.F("percent", Mathf.FloorToInt(run.RescueProgress * 100f)) + ")";
-                line = $"<color={Palette.Tag(Palette.Buy)}>{evac}</color>\n" + line;
-            }
+            string line = !settlement.newBest && data.bestScore > run.score ? Loc.F("to_best", UIKit.Num(data.bestScore - run.score)) : "";
+            if (run.IsChallenge) line = Loc.T("challenge_title") + (line.Length > 0 ? "  ·  " + line : "");
             runLine.text = line;
+            // The story's measure of the run: people flown out while the planet held.
+            evacBox.gameObject.SetActive(run.evacuated >= 1);
+            string evac = UIKit.Caps(Loc.F("evacuated", UIKit.People(run.evacuated)));
+            bool goal = run.RescueTarget > 0;
+            evacLabel.text = run.rescued ? UIKit.Caps(Loc.T("rescued_line")) + "  ·  " + evac
+                : goal ? evac + "  ·  " + Loc.F("percent", Mathf.FloorToInt(run.RescueProgress * 100f)) : evac;
+            evacLabel.color = evacFill.color = run.rescued ? Palette.Gold : Palette.Buy;
+            evacFill.transform.parent.gameObject.SetActive(goal);
+            evacFill.rectTransform.anchorMax = new Vector2(0, 1);
+            if (goal) evacFill.rectTransform.DOAnchorMax(new Vector2(run.rescued ? 1f : run.RescueProgress, 1), 0.8f).SetDelay(0.5f).SetEase(Ease.OutCubic).SetUpdate(true);
             var x = game.LastExtras;
             var parts = new System.Collections.Generic.List<string>();
             if (x.masteryLevels > 0) parts.Add(Loc.F("extra_mastery", MasteryService.Level(run.planet.id)));
@@ -968,6 +1023,7 @@ namespace PlanetDefender
             else if (x.challengeBest) parts.Add(Loc.T("extra_challenge_best"));
             extrasLine.text = string.Join("  ·  ", parts);
             doubleGold.root.gameObject.SetActive(game.DoubleGoldAvailable);
+            goalsBox.anchoredPosition = new Vector2(0, game.DoubleGoldAvailable ? -372 : -322);   // no empty slot without the ad offer
             doubleGold.SetLabel(Loc.F("double_gold", UIKit.Num(settlement.banked)));
             doubleGold.SetInteractable(true);
             goals.Refresh();

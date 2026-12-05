@@ -144,7 +144,7 @@ namespace PlanetDefender
             SetBackdrop(0, 0f);
             backdrop.SetFloat(FarPlanets, 0f);
             Vfx = new GameObject("Vfx").AddComponent<VfxService>();
-            Vfx.Init(assets.font);
+            Vfx.Init(assets.titleFont != null ? assets.titleFont : assets.font);
             Arena = new GameObject("Arena").AddComponent<Arena>();
             Arena.Init(Config, assets, Vfx, Juice);
             Arena.LevelReady += () => { if (State == GameState.Running && !countingDown) levelUpQueued = true; };

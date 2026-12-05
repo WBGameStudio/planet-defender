@@ -271,6 +271,48 @@ namespace PlanetDefender.EditorTools
             return fa;
         }
 
+        // ------------------------------------------------------------------ UI fonts (Exo 2)
+
+        // One family for every language (Latin, Turkish, Cyrillic): Medium for body text, Bold for small labels,
+        // ExtraBold for titles and large numbers. SIL OFL 1.1 (Fonts/Exo2/OFL.txt), static cuts from NDISCOVER/Exo-2.0.
+        // Dynamic SDF assets: glyphs are rasterised on first use, so no language needs a baked character list.
+        const string ExoDir = Root + "/Fonts/Exo2/";
+
+        static TMP_FontAsset BuildExo(string cut, int pointSize, int atlas, TMP_FontAsset fallback)
+        {
+            string path = ExoDir + "Exo2-" + cut + " SDF.asset";
+            var source = AssetDatabase.LoadAssetAtPath<Font>(ExoDir + "Exo2-" + cut + ".ttf");
+            if (source == null) { Debug.LogWarning("Font source missing: Exo2-" + cut); return null; }
+            AssetDatabase.DeleteAsset(path);
+            var fa = TMP_FontAsset.CreateFontAsset(source, pointSize, 8, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, atlas, atlas,
+                AtlasPopulationMode.Dynamic, true);
+            fa.name = "Exo2-" + cut + " SDF";
+            AssetDatabase.CreateAsset(fa, path);
+            fa.atlasTextures[0].name = fa.name + " Atlas";
+            AssetDatabase.AddObjectToAsset(fa.atlasTextures[0], fa);
+            fa.material.name = fa.name + " Material";
+            AssetDatabase.AddObjectToAsset(fa.material, fa);
+            if (fallback != null) fa.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
+            EditorUtility.SetDirty(fa);
+            return fa;
+        }
+
+        [MenuItem("Planet Defender/Rebuild UI Fonts (Exo 2)")]
+        public static void BuildUiFonts()
+        {
+            AssetDatabase.Refresh();
+            var assets = AssetDatabase.LoadAssetAtPath<GameAssets>(Root + "/Resources/GameAssets.asset");
+            var fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+            var body = BuildExo("Medium", 64, 2048, fallback);
+            var bold = BuildExo("Bold", 64, 2048, fallback);
+            var title = BuildExo("ExtraBold", 90, 2048, fallback);
+            if (assets == null || body == null || bold == null || title == null) { Debug.LogError("PD_FONTS failed"); return; }
+            assets.font = body; assets.boldFont = bold; assets.titleFont = title;
+            EditorUtility.SetDirty(assets);
+            AssetDatabase.SaveAssets();
+            Debug.Log("PD_FONTS_OK");
+        }
+
         [MenuItem("Planet Defender/Rebuild Title Font")]
         public static void BuildTitleFont()
         {
@@ -923,8 +965,10 @@ namespace PlanetDefender.EditorTools
             a.shieldBreak = v.shieldBreak; a.levelUpBurst = v.levelUpBurst; a.meteorTrail = v.meteorTrail; a.goldSparkle = v.goldSparkle; a.debris = v.debris;
             a.planetBurn = v.planetBurn;
             a.audio = audio;
-            a.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
-            a.titleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TitleFontAsset) ?? BuildTitleFontAsset(a.font);
+            var liberation = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+            a.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(ExoDir + "Exo2-Medium SDF.asset") ?? liberation;
+            a.boldFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(ExoDir + "Exo2-Bold SDF.asset") ?? liberation;
+            a.titleFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(ExoDir + "Exo2-ExtraBold SDF.asset") ?? liberation;
             a.volumeProfile = profile;
             EditorUtility.SetDirty(a);
             AssetDatabase.SaveAssets();

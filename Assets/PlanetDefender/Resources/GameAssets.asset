@@ -97,6 +97,7 @@ MonoBehaviour:
   debris: {fileID: 2577026858711476400, guid: bceda9acda7a64e009bd897cce879bd1, type: 3}
   planetBurn: {fileID: 3051195074761223108, guid: 307191066770b482cb48800f916fe1f6, type: 3}
   audio: {fileID: 11400000, guid: 19381d059e62c4051848ae26fb860027, type: 2}
-  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  titleFont: {fileID: 11400000, guid: 1d20331d431a54987bb5106bdb85c733, type: 2}
+  font: {fileID: 11400000, guid: f20e4ef7fe8934d43ae07d34d9e00a1b, type: 2}
+  titleFont: {fileID: 11400000, guid: 5d80501a4ac67485ab78268266160875, type: 2}
+  boldFont: {fileID: 11400000, guid: 91b7c4895703f436883f8c5f8433ef3a, type: 2}
   volumeProfile: {fileID: 11400000, guid: da4203c1c8f27445bb61262667ae0a15, type: 2}

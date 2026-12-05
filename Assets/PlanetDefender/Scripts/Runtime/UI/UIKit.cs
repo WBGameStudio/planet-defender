@@ -58,15 +58,17 @@ namespace PlanetDefender
             var rt = Rect(parent, name);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             bool display = bold && size >= DisplayMinSize && UseDisplayFont;
-            t.font = display ? Assets.titleFont : Assets.font;
+            var boldCut = Assets.boldFont != null ? Assets.boldFont : Assets.font;
+            t.font = display ? Assets.titleFont : bold ? boldCut : Assets.font;
             t.text = text;
             t.fontSize = size;
             t.color = color;
             t.alignment = align;
-            t.fontStyle = bold && !display ? FontStyles.Bold : FontStyles.Normal;   // the display font is a bold cut already
+            // Weight comes from the cut (Medium / Bold / ExtraBold), never from TMP's synthetic bold.
+            t.fontStyle = bold && !display && Assets.boldFont == null ? FontStyles.Bold : FontStyles.Normal;
             // Orbitron is about a quarter wider than Liberation Sans: less tracking, and it shrinks to fit its box
             // rather than overflow (callers size boxes for the old font).
-            t.characterSpacing = display ? spacing * 0.35f : spacing;
+            t.characterSpacing = display ? spacing * 0.7f : spacing * 0.85f;
             t.raycastTarget = false;
             t.textWrappingMode = display ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
@@ -124,6 +126,14 @@ namespace PlanetDefender
             face.rectTransform.Stretch();
             face.raycastTarget = true;
             parts.face = face;
+            // Depth: solid buttons get a lit top; outline and ghost buttons a faint body so they do not read as empty frames.
+            if (solid) AddSheen(face.transform, true, 0.28f);
+            else if (style != ButtonStyle.Icon)
+            {
+                var body = Image(face.transform, "Body", Assets.pill, color.WithAlpha(style == ButtonStyle.Ghost ? 0.05f : 0.09f), true);
+                body.rectTransform.Stretch();
+            }
+            else AddSheen(face.transform, true, 0.08f);
             if (style == ButtonStyle.Icon)
             {
                 var border = Image(face.transform, "Border", Assets.pillOutline, Palette.Line, true);
@@ -203,9 +213,41 @@ namespace PlanetDefender
         static Color LabelColor(ButtonStyle style, Color color) =>
             style == ButtonStyle.Primary || style == ButtonStyle.Buy || style == ButtonStyle.Danger ? Palette.Void : style == ButtonStyle.Ghost ? Palette.Text : color;
 
+        // A top-lit gradient in the shape of the panel/pill sprites (same 64 px, 20 px slice), generated once: laid over a
+        // fill it gives cards and buttons a lit upper edge instead of a flat colour.
+        static Sprite panelSheen, pillSheen;
+        public static Sprite Sheen(bool pill)
+        {
+            ref Sprite cached = ref (pill ? ref pillSheen : ref panelSheen);
+            if (cached != null) return cached;
+            const int n = 64;
+            float r = pill ? 16f : 18f;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float qx = Mathf.Abs(x + 0.5f - 32f) - (32f - r), qy = Mathf.Abs(y + 0.5f - 32f) - (32f - r);
+                float d = new Vector2(Mathf.Max(qx, 0), Mathf.Max(qy, 0)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0) - r;
+                float ramp = Mathf.Pow(y / (n - 1f), 2.2f);
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(255 * Mathf.Clamp01(0.5f - d) * ramp));
+            }
+            tex.SetPixels32(px); tex.Apply();
+            cached = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
+            return cached;
+        }
+
+        static void AddSheen(Transform face, bool pill, float alpha)
+        {
+            var sheen = Image(face, "Sheen", Sheen(pill), new Color(1f, 1f, 1f, alpha), true);
+            sheen.rectTransform.Stretch();
+            sheen.transform.SetAsFirstSibling();
+        }
+
         public static Image Panel(Transform parent, string name, Color fill, Color? border = null)
         {
             var img = Image(parent, name, Assets.panel, fill, true);
+            AddSheen(img.transform, false, 0.045f);
             if (border.HasValue)
             {
                 var b = Image(img.transform, "Border", Assets.panelOutline, border.Value, true);
@@ -257,8 +299,8 @@ namespace PlanetDefender
         // Small stand-alone numbers read better in the body font: Orbitron's square zero looks like an empty box there.
         public static TextMeshProUGUI BodyFont(this TextMeshProUGUI t)
         {
-            t.font = Assets.font;
-            t.fontStyle = FontStyles.Bold;
+            t.font = Assets.boldFont != null ? Assets.boldFont : Assets.font;
+            t.fontStyle = Assets.boldFont != null ? FontStyles.Normal : FontStyles.Bold;
             t.characterSpacing = 0;
             t.enableAutoSizing = false;
             return t;
@@ -269,7 +311,7 @@ namespace PlanetDefender
         public static void PrepareFonts()
         {
             var font = Assets != null ? Assets.titleFont : null;
-            if (font == null) return;
+            if (font == null || !font.name.StartsWith("Orbitron")) return;   // only Orbitron needed the zero swap
             font.TryAddCharacters("0O", out _);
             if (font.characterLookupTable.TryGetValue('0', out var zero) && font.characterLookupTable.TryGetValue('O', out var letterO) && zero.glyphIndex != letterO.glyphIndex)
             {

@@ -19,8 +19,8 @@ namespace PlanetDefender
         public LabScreen(Transform parent, GameManager game) : base(parent, "Lab", game, true, 0.96f)
         {
             card = Modal(column, 640);
-            var title = UIKit.Text(card, "Title", Loc.T("lab"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
-            title.rectTransform.Place(new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(240, 34));
+            var title = UIKit.Text(card, "Title", Loc.T("lab"), 24, Palette.Text, TextAlignmentOptions.Left, true, 4);
+            title.rectTransform.Place(new Vector2(0, 1), new Vector2(24, -26), new Vector2(196, 36));   // left of the bank pill, shrinking for long words
             var pill = MenuScreen.Pill(card, out bank);
             pill.Place(new Vector2(1, 1), new Vector2(-14, -18), new Vector2(104, 34));
             for (int i = 0; i < Branches.Length; i++) rows.Add(Row(Branches[i], -62 - i * 70));

@@ -297,7 +297,7 @@ namespace PlanetDefender
             float y = -78;
             Section(Loc.T("credits_planets"), "Solar System Scope (solarsystemscope.com)\nCC BY 4.0, based on NASA imagery", ref y);
             Section(Loc.T("credits_sound"), "Kenney (kenney.nl), CC0\nSRG774 \u2014 Dark Sci-Fi Audio Pack (OpenGameArt), CC0", ref y);
-            Section(Loc.T("credits_fonts"), "Orbitron \u2014 Matt McInerney, SIL OFL 1.1\nLiberation Sans \u2014 Red Hat, SIL OFL 1.1", ref y);
+            Section(Loc.T("credits_fonts"), "Exo 2 \u2014 Natanael Gama, SIL OFL 1.1\nLiberation Sans \u2014 Red Hat, SIL OFL 1.1", ref y);
             Section(Loc.T("credits_code"), "DOTween \u2014 Demigiant\nUnity, Google Mobile Ads, Firebase", ref y);
             var back = UIKit.Button(card, "Back", Loc.T("back"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(302, 52), () => Hide());
             back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(302, 52));

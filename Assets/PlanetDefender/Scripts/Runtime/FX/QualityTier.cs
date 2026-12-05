@@ -6,12 +6,12 @@ namespace PlanetDefender
     // when play runs under SlowFps for two measuring windows in a row. Low turns bloom off, drops the backdrop's
     // dust layers (the most expensive full-screen work) and, when memory is the reason, halves texture resolution.
     // Phones also render below their native resolution (CapResolution): every pixel here runs the nebula, planet and
-    // bloom shaders, and a 1080p-1440p panel costs two to four times a 900-pixel-wide frame for no visible gain.
+    // bloom shaders, and a 1440p panel costs almost twice a 1080-pixel-wide frame for no visible gain; the low tier drops to 720.
     public sealed class QualityTier : MonoBehaviour
     {
         const int LowMemoryMb = 3000;
         const float Window = 3f, SlowFps = 52f;
-        public const int PhoneShortSide = 900, LowShortSide = 720;
+        public const int PhoneShortSide = 1080, LowShortSide = 720;   // 1080: text stays crisp; only 1440p-class panels scale
         static int nativeWidth, nativeHeight;
         static bool capped;
 

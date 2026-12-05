@@ -81,7 +81,7 @@ namespace PlanetDefender
             var text = go.AddComponent<TextMeshPro>();
             text.font = font;
             text.alignment = TextAlignmentOptions.Center;
-            text.fontStyle = FontStyles.Bold;
+            text.fontStyle = FontStyles.Normal;   // the font is already a heavy cut
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.fontSharedMaterial = UIKit.OutlinedFont(font);
             text.sortingOrder = 40;

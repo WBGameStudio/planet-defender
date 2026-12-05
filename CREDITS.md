@@ -23,8 +23,8 @@ as such: in the game (Settings → Credits) and at the end of every store descri
 ## Fonts
 | Font | Author | Source | License |
 |---|---|---|---|
-| Orbitron Bold (`Assets/PlanetDefender/Fonts/Orbitron/Orbitron-Bold.ttf`) — titles and large numbers | Matt McInerney, The League of Moveable Type | https://github.com/theleagueof/orbitron | SIL OFL 1.1 (`OFL.txt` next to the font) |
-| Liberation Sans (TextMesh Pro default) — all other text, and titles in Turkish and Russian (Orbitron has no Ğ, İ, Ş or Cyrillic) | Red Hat | bundled with TextMesh Pro | SIL OFL 1.1 |
+| Exo 2 Medium, Bold and ExtraBold (`Assets/PlanetDefender/Fonts/Exo2/`) — all UI text in every language | Natanael Gama, The Exo 2 Project Authors | https://github.com/NDISCOVER/Exo-2.0 | SIL OFL 1.1 (`OFL.txt` next to the fonts) |
+| Liberation Sans (TextMesh Pro default) — fallback for symbols Exo 2 lacks | Red Hat | bundled with TextMesh Pro | SIL OFL 1.1 |
 
 ## Code libraries
 - DOTween (free) by Demigiant — `Assets/Plugins/Demigiant`

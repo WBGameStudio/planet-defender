@@ -203,6 +203,7 @@ namespace PlanetDefender
             AudioService.Instance?.Play(Sfx.Purchase);
             HapticsService.Play(Haptic.Medium);
             Juice.BloomPulse(0.6f, 0.4f);
+            Arena.Planet.ApplyResearch(true);   // the new module appears on the satellite behind the lab card
             return true;
         }
 

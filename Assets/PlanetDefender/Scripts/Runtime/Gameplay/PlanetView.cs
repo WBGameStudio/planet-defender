@@ -24,6 +24,14 @@ namespace PlanetDefender
         static readonly Color HeatTint = new Color(1f, 0.55f, 0.32f);
 
         Transform pivot, sat, rig;
+        // Research lab modules (ApplyResearch): each branch adds a visible part to the satellite or the planet's orbit.
+        readonly SpriteRenderer[] armor = new SpriteRenderer[4], brakes = new SpriteRenderer[2], escorts = new SpriteRenderer[3];
+        SpriteRenderer thruster, magnetRing, scanRing, scanSweep;
+        Transform scanPivot;
+        int labHull, labMagnet, labCannon, labReactor, labScanner, labSalvage, labKey = -1;
+        static readonly Color ArmorDark = Palette.Hex(0x6F86B4), ArmorLight = Palette.Hex(0xC9D8F2), Flame = new Color(1f, 0.62f, 0.25f);
+        // Escort drones (salvage research) circle the planet; the title screen's close-up hides them.
+        public bool Escort { get; set; } = true;
         SpriteRenderer body, halo, ringBack, ringFront, shield, core, lens, satBody;
         Color coreColor = Palette.Plasma;
         readonly Transform[] barrels = new Transform[2];
@@ -88,6 +96,21 @@ namespace PlanetDefender
                 heatGlows[i].transform.localScale = new Vector3(0.34f, 0.62f, 1f);
                 heatGlows[i].color = Palette.Meteor.WithAlpha(0f);
             }
+            // Lab modules, hidden until their research is bought.
+            thruster = Sprite(rig, "Thruster", assets.softCircle, assets.glow, 15);
+            for (int i = 0; i < armor.Length; i++) armor[i] = Sprite(rig, "Armor" + i, assets.quad, null, i < 2 ? 18 : 16);
+            for (int i = 0; i < brakes.Length; i++) brakes[i] = Sprite(barrels[i], "Brake", assets.quad, null, 17);
+            magnetRing = Sprite(rig, "Magnet", assets.ring, assets.glow, 19);
+            scanPivot = new GameObject("Scanner").transform;
+            scanPivot.SetParent(rig, false);
+            scanRing = Sprite(scanPivot, "Ring", assets.ring, assets.glow, 19);
+            scanSweep = Sprite(scanPivot, "Sweep", assets.quad, assets.glow, 19);
+            for (int i = 0; i < escorts.Length; i++)
+            {
+                escorts[i] = Sprite(transform, "Escort" + i, assets.satBody, null, 4);
+                escorts[i].color = Palette.GoldLight;
+                escorts[i].gameObject.SetActive(false);
+            }
             satBody = Sprite(rig, "Body", assets.satBody, null, 17);
             core = Sprite(rig, "Core", assets.softCircle, assets.glow, 18);
             core.transform.localPosition = new Vector3(0, CoreY, 0);
@@ -136,7 +159,98 @@ namespace PlanetDefender
             {
                 barrels[i].DOKill();
                 barrels[i].localPosition = new Vector3(i == 0 ? -x : x, BarrelY, 0);
-                barrels[i].localScale = new Vector3(twin ? 0.82f : 1f, 1f, 1f);
+                // Cannon Core research: a thicker, slightly longer barrel.
+                barrels[i].localScale = new Vector3((twin ? 0.82f : 1f) * (1f + 0.07f * labCannon), 1f + 0.03f * labCannon, 1f);
+            }
+        }
+
+        // Shows what the research lab has bought. Hull Plating: armour plates; Cannon Core: heavier barrel and a muzzle
+        // brake; Reactor: a thruster flame; Gold Magnet: a gold coil on the left wing; Scanner: a sweeping dish on the
+        // right wing; Salvage Drones: small gold escorts circling the planet.
+        public void ApplyResearch(bool celebrate = false)
+        {
+            if (rig == null || thruster == null) return;
+            labHull = ResearchService.Level("hull"); labMagnet = ResearchService.Level("magnet"); labCannon = ResearchService.Level("cannon");
+            labReactor = ResearchService.Level("reactor"); labScanner = ResearchService.Level("scanner"); labSalvage = ResearchService.Level("salvage");
+            int key = labHull + labMagnet * 6 + labCannon * 36 + labReactor * 216 + labScanner * 1296 + labSalvage * 7776;
+            bool changed = key != labKey;
+            labKey = key;
+
+            // Armour: shoulder plates from level 1, wing-edge plates from level 3; both thicken with levels.
+            for (int i = 0; i < armor.Length; i++)
+            {
+                bool outer = i >= 2;
+                bool on = labHull >= (outer ? 3 : 1);
+                armor[i].gameObject.SetActive(on);
+                float side = i % 2 == 0 ? -1f : 1f;
+                armor[i].color = outer ? ArmorLight : ArmorDark;
+                armor[i].transform.localPosition = outer ? new Vector3(side * 0.505f, 0f, 0) : new Vector3(side * 0.2f, -0.02f, 0);
+                armor[i].transform.localScale = outer ? new Vector3(0.022f + 0.006f * (labHull - 3), 0.34f, 1f) : new Vector3(0.03f + 0.008f * labHull, 0.2f + 0.02f * labHull, 1f);
+            }
+            foreach (var brake in brakes)
+            {
+                brake.gameObject.SetActive(labCannon >= 3);
+                brake.color = ArmorLight;
+                brake.transform.localPosition = new Vector3(0, BarrelTipY - BarrelY - 0.075f, 0);
+                brake.transform.localScale = new Vector3(0.17f, 0.03f, 1f);
+            }
+            thruster.gameObject.SetActive(labReactor > 0);
+            thruster.transform.localPosition = new Vector3(0, -0.27f - 0.012f * labReactor, 0);
+            magnetRing.gameObject.SetActive(labMagnet > 0);
+            magnetRing.transform.localPosition = new Vector3(-0.375f, 0, 0);
+            scanPivot.gameObject.SetActive(labScanner > 0);
+            scanPivot.localPosition = new Vector3(0.375f, 0, 0);
+            float dish = 0.16f + 0.022f * labScanner;
+            scanRing.transform.localScale = Vector3.one * dish;
+            scanSweep.transform.localScale = new Vector3(0.014f, dish * 0.42f, 1f);
+            scanSweep.transform.localPosition = new Vector3(0, dish * 0.21f, 0);
+            scanSweep.color = Palette.Xp.WithAlpha(0.9f);
+            LayoutBarrels();
+            if (celebrate && changed && sat.gameObject.activeInHierarchy && !idle)
+            {
+                rig.DOKill(true);
+                rig.localScale = Vector3.one * SatScale;
+                rig.DOPunchScale(Vector3.one * 0.25f, 0.35f, 6, 0.6f).SetUpdate(true);
+            }
+        }
+
+        void TickResearch()
+        {
+            float t = Time.unscaledTime;
+            if (thruster.gameObject.activeSelf)
+            {
+                float flicker = 0.85f + 0.15f * Mathf.Sin(t * 23f) * Mathf.Sin(t * 7.3f);
+                thruster.transform.localScale = new Vector3(0.1f + 0.022f * labReactor, (0.16f + 0.05f * labReactor) * flicker, 1f);
+                thruster.color = Flame.WithAlpha(0.55f + 0.08f * labReactor);
+            }
+            if (magnetRing.gameObject.activeSelf)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(t * 2.4f);
+                magnetRing.transform.localScale = Vector3.one * ((0.15f + 0.022f * labMagnet) * (0.92f + 0.12f * pulse));
+                magnetRing.color = Palette.Gold.WithAlpha(0.55f + 0.35f * pulse);
+            }
+            if (scanPivot.gameObject.activeSelf)
+            {
+                scanPivot.localRotation = Quaternion.Euler(0, 0, -t * (70f + 14f * labScanner));
+                scanRing.color = Palette.Xp.WithAlpha(0.55f);
+            }
+        }
+
+        void TickEscorts()
+        {
+            float t = Time.unscaledTime;
+            int count = Escort ? Mathf.Min(escorts.Length, (labSalvage + 1) / 2) : 0;
+            for (int i = 0; i < escorts.Length; i++)
+            {
+                bool on = i < count;
+                if (escorts[i].gameObject.activeSelf != on) escorts[i].gameObject.SetActive(on);
+                if (!on) continue;
+                float angle = t * (0.5f - 0.07f * i) * (i == 1 ? -1f : 1f) + i * 2.1f;
+                float orbitRadius = radius * (1.13f + 0.07f * i);
+                var tr = escorts[i].transform;
+                tr.localPosition = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * orbitRadius;
+                tr.localRotation = Quaternion.Euler(0, 0, angle * Mathf.Rad2Deg + (i == 1 ? 180f : 0f));
+                tr.localScale = Vector3.one * 0.3f;
             }
         }
 
@@ -169,6 +283,8 @@ namespace PlanetDefender
             ringBack.transform.localRotation = ringFront.transform.localRotation = Quaternion.Euler(0, 0, -14f);
             shield.transform.localScale = Vector3.one * radius * 2.9f;
             sat.gameObject.SetActive(showTurret);
+            Escort = true;
+            ApplyResearch();
             orbit = radius + OrbitGap;
             if (!idle) DockSatellite();
             damage = damageShown = 0;
@@ -237,6 +353,7 @@ namespace PlanetDefender
 
         void LateUpdate()
         {
+            if (thruster != null && escorts[0] != null) TickEscorts();
             // A script reload during play in the editor rebuilds the readonly arrays empty; skip until the next run.
             if (sat == null || core == null || lens == null || barrelSprites[0] == null || !sat.gameObject.activeSelf) return;
             float dt = Time.unscaledDeltaTime;
@@ -260,6 +377,7 @@ namespace PlanetDefender
                 sat.localRotation = Quaternion.Euler(0, 0, satAngle);
             }
 
+            if (thruster != null) TickResearch();
             float game = Time.deltaTime;
             if (!Mathf.Approximately(damageShown, damage))
             {

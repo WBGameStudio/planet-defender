@@ -251,6 +251,7 @@ namespace PlanetDefender
             Arena.EndRun();
             Arena.ClearField();
             Arena.ShowPlanet(Config.Planet(SaveService.Data.selectedPlanet), false, idle: true);
+            Arena.Planet.Escort = false;
             SetBackdrop(0, 0f);
             ShowFarPlanets(false, 0f);
             var t = Arena.Planet.transform;

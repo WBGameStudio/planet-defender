@@ -98,6 +98,15 @@ namespace PlanetDefender
             // Daily challenge: same seed and rule for everyone today.
             challenge = Card(column, "Challenge", UIKit.Assets.calendarIcon, Palette.Xp, game.PlayChallenge, false);
             challenge.root.Place(new Vector2(0.5f, 1), new Vector2(0, -272), new Vector2(342, 58));
+            // Today's challenge ranking (Play Games / Game Center): a small button on the card's right edge.
+            if (SocialService.Supported)
+            {
+                var board = UIKit.IconButton(challenge.button.face.transform, "Board", UIKit.Assets.rankIcon, new Vector2(34, 34), game.OpenChallengeLeaderboard, "Daily ranking");
+                board.root.Place(new Vector2(1, 0.5f), new Vector2(-8, 0), new Vector2(34, 34));
+                challenge.reward.rectTransform.anchoredPosition = new Vector2(-48, 0);
+                challenge.text.rectTransform.sizeDelta = new Vector2(160, 18);
+                challenge.label.rectTransform.sizeDelta = new Vector2(176, 14);
+            }
 
             info = UIKit.Rect(column, "Info");
             info.Place(new Vector2(0.5f, 0), new Vector2(0, 200), new Vector2(342, 52));

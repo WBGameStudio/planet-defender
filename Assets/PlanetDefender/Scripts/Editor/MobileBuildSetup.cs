@@ -17,6 +17,14 @@ namespace PlanetDefender.EditorTools
         const string AdMobAndroidAppId = "ca-app-pub-3940256099942544~3347511713";
         const string AdMobIosAppId = "ca-app-pub-3940256099942544~1458002511";
         const string TrackingText = "Your data is used to show ads that are more relevant to you.";
+        // The same prompt text in every game language (InfoPlist.strings per .lproj, written at iOS post-build).
+        static readonly System.Collections.Generic.Dictionary<string, string> TrackingTexts = new System.Collections.Generic.Dictionary<string, string>
+        {
+            { "en", TrackingText },
+            { "tr", "Verileriniz, size daha ilgili reklamlar göstermek için kullanılır." },
+            { "ru", "Ваши данные используются, чтобы показывать более подходящую вам рекламу." },
+            { "es", "Tus datos se usan para mostrarte anuncios más relevantes para ti." },
+        };
         const string GradleTemplates = "/PlaybackEngines/AndroidPlayer/Tools/GradleTemplates/";
 
         [MenuItem("Planet Defender/Configure Mobile Builds")]
@@ -299,7 +307,20 @@ namespace PlanetDefender.EditorTools
             plist.root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
             // Firebase Analytics stays off until the consent form has an answer (FirebaseService.ApplyConsent).
             plist.root.SetBoolean("FIREBASE_ANALYTICS_COLLECTION_ENABLED", false);
+            // The game's languages, so iOS shows the tracking prompt (and other system texts) in the player's language.
+            var langs = plist.root.CreateArray("CFBundleLocalizations");
+            foreach (var l in TrackingTexts.Keys) langs.AddString(l);
             plist.WriteToFile(plistPath);
+            project.ReadFromFile(projectPath);
+            foreach (var pair in TrackingTexts)
+            {
+                string folder = pair.Key + ".lproj", file = Path.Combine(folder, "InfoPlist.strings");
+                Directory.CreateDirectory(Path.Combine(path, folder));
+                File.WriteAllText(Path.Combine(path, file), $"\"NSUserTrackingUsageDescription\" = \"{pair.Value}\";\n");
+                string guid = project.AddFile(file, file);
+                project.AddFileToBuild(main, guid);
+            }
+            project.WriteToFile(projectPath);
         }
 #endif
     }

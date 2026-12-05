@@ -351,6 +351,13 @@ namespace PlanetDefender
             UI.Settings.Open(null);
         }
 
+        // The daily challenge's own board; the web build has a single ranking screen.
+        public void OpenChallengeLeaderboard()
+        {
+            if (SocialService.Supported) { SocialService.ShowLeaderboard(true); return; }
+            OpenLeaderboard();
+        }
+
         public void OpenLeaderboard()
         {
             if (SocialService.Supported) { SocialService.ShowLeaderboard(); return; }

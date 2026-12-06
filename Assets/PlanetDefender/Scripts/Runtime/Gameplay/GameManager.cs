@@ -141,6 +141,7 @@ namespace PlanetDefender
             var bg = background.gameObject.AddComponent<SpriteRenderer>();
             backdrop = new Material(assets.starfield);   // own copy: sector colours change at run time
             bg.sprite = assets.quad; bg.sharedMaterial = backdrop; bg.sortingOrder = -100;
+            background.gameObject.AddComponent<NebulaBake>().Init(backdrop);
             SetBackdrop(0, 0f);
             backdrop.SetFloat(FarPlanets, 0f);
             Vfx = new GameObject("Vfx").AddComponent<VfxService>();

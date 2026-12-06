@@ -16,6 +16,8 @@ namespace PlanetDefender
         Bloom bloom;
         float baseVignette, baseBloom;
         bool bloomWasActive = true;
+        // Authored bloom filtering, restored when the cheap setting is lifted and on destroy (the profile is an asset).
+        BloomFilterMode baseFilter; BloomDownscaleMode baseDownscale; int baseIterations; bool baseFilterOverride, cheapBloom;
         Color baseVignetteColor;
         float baseSize;
         Tween shake, zoom, vignetteTween, chromaTween, bloomTween;
@@ -28,7 +30,12 @@ namespace PlanetDefender
             {
                 profile.TryGet(out vignette); profile.TryGet(out chroma); profile.TryGet(out bloom);
                 if (vignette) { baseVignette = vignette.intensity.value; baseVignetteColor = vignette.color.value; }
-                if (bloom) { baseBloom = bloom.intensity.value; bloomWasActive = bloom.active; }
+                if (bloom)
+                {
+                    baseBloom = bloom.intensity.value; bloomWasActive = bloom.active;
+                    baseFilter = bloom.filter.value; baseFilterOverride = bloom.filter.overrideState;
+                    baseDownscale = bloom.downscale.value; baseIterations = bloom.maxIterations.value;
+                }
                 if (chroma) chroma.intensity.value = 0;
             }
         }
@@ -93,6 +100,18 @@ namespace PlanetDefender
         // The low graphics tier turns bloom off; OnDestroy puts the authored state back.
         public void SetBloom(bool on) { if (bloom) bloom.active = on && bloomWasActive; }
 
+        // The medium tier keeps the glow but builds it from a quarter-size image with the cheaper dual filter and fewer
+        // blur steps: about a third of the authored cost, and the soft halo looks nearly the same.
+        public void SetCheapBloom(bool on)
+        {
+            if (!bloom || cheapBloom == on) return;
+            cheapBloom = on;
+            bloom.filter.overrideState = on || baseFilterOverride;
+            bloom.filter.value = on ? BloomFilterMode.Dual : baseFilter;
+            bloom.downscale.value = on ? BloomDownscaleMode.Quarter : baseDownscale;
+            bloom.maxIterations.value = on ? Mathf.Min(baseIterations, 4) : baseIterations;
+        }
+
         public void ResetEffects()
         {
             vignetteTween?.Kill(); chromaTween?.Kill(); bloomTween?.Kill();
@@ -101,6 +120,6 @@ namespace PlanetDefender
             if (bloom) bloom.intensity.value = baseBloom;
         }
 
-        void OnDestroy() { ResetEffects(); if (bloom) bloom.active = bloomWasActive; } // the profile is an asset; leave it as authored
+        void OnDestroy() { ResetEffects(); SetCheapBloom(false); if (bloom) bloom.active = bloomWasActive; } // the profile is an asset; leave it as authored
     }
 }

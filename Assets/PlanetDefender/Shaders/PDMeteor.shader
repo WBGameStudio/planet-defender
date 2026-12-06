@@ -31,6 +31,7 @@ Shader "PD/Meteor"
             CBUFFER_END
             float2 _PD_PlanetPos;
             float _PD_Freeze;
+            float _PD_LowDetail;   // set by QualityTier on weak devices: fewer noise octaves in the rock surface
 
             // Crater field: returns height contribution and voronoi edge distance (for cracks).
             float2 Craters(float2 p, float seed, float density)
@@ -104,7 +105,10 @@ Shader "PD/Meteor"
                     float z = sqrt(saturate(1.0 - dot(n2, n2)));
                     float density = type == 4 ? 0.85 : type == 2 ? 0.25 : type == 6 ? 0.4 : 0.55;
                     float2 cr = Craters(q * (type == 4 ? 3.2 : type == 6 ? 2.2 : 2.6) + seed, seed, density);
-                    float h = (PDFbm(q * 3.4 + seed, 4) - 0.5) * 0.9 + PDFbm(q * 11.0 + seed * 1.7, 2) * 0.25 + cr.x;
+                    bool lite = _PD_LowDetail > 0.5;
+                    float h = (PDFbm(q * 3.4 + seed, lite ? 2 : 4) - 0.5) * 0.9 + cr.x;
+                    if (!lite) h += PDFbm(q * 11.0 + seed * 1.7, 2) * 0.25;
+                    else h += 0.18;    // mean of the fine layer plus the two missing octaves: the rock keeps its tone
                     // Bump from screen-space derivatives, normalised by p's own derivatives so the sign is
                     // correct on every graphics API (ddy runs top-down on some, bottom-up on others).
                     float dpx = ddx(p.x), dpy = ddy(p.y);
@@ -123,7 +127,7 @@ Shader "PD/Meteor"
                     if (type == 4) rock = float3(0.24, 0.13, 0.08);
                     if (type == 6) rock = float3(0.13, 0.10, 0.15);
                     float3 albedo = rock * lerp(0.55, 1.25, saturate(h + 0.55));
-                    albedo *= 0.85 + PDNoise(q * 26.0 + seed) * 0.3;    // grain
+                    if (!lite) albedo *= 0.85 + PDNoise(q * 26.0 + seed) * 0.3;    // grain (its average is 1)
 
                     float spec = 0;
                     if (type == 1)

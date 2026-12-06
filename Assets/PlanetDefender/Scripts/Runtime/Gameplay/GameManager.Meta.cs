@@ -66,7 +66,7 @@ namespace PlanetDefender
             Screen.autorotateToLandscapeLeft = tablet;
             Screen.autorotateToLandscapeRight = tablet;
             Screen.orientation = tablet ? ScreenOrientation.AutoRotation : ScreenOrientation.Portrait;
-            if (!tablet) QualityTier.CapResolution(QualityTier.Low ? QualityTier.LowShortSide : QualityTier.PhoneShortSide);
+            if (!tablet) QualityTier.CapResolution(QualityTier.ShortSide);
         }
 
         // ------------------------------------------------------------------ menu popups

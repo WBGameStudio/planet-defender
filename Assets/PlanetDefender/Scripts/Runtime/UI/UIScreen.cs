@@ -192,7 +192,9 @@ namespace PlanetDefender
             var back = UIKit.Button(card, "Back", Loc.T("back"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(302, 52), () => { Hide(); onClose?.Invoke(); });
             back.root.Place(new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(302, 52));
             // Footer links: the privacy policy page (stores require it inside the app) and the third-party credits.
+            // The site serves Turkish at /privacy and English at /en/privacy; Turkish players get their own page.
             string policy = game.Config.mobile.privacyUrl;
+            if (Loc.Language == "tr" && !string.IsNullOrEmpty(policy)) policy = policy.Replace("/en/privacy", "/privacy");
             bool hasPolicy = !string.IsNullOrEmpty(policy);
             var credits = UIKit.Button(card, "Credits", Loc.T("credits"), ButtonStyle.Ghost, Palette.TextDim, new Vector2(146, 30), () => game.UI.Credits.Show(), 11);
             credits.root.Place(new Vector2(0.5f, 0), new Vector2(hasPolicy ? 76 : 0, 84), new Vector2(146, 30));

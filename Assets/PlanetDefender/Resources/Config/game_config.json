@@ -1058,8 +1058,8 @@
     "androidDailyLeaderboard": "",
     "iosDailyLeaderboard": "planet_defender_daily",
     "storeUrlAndroid": "https://play.google.com/store/apps/details?id=games.whitebeard.planetdefender",
-    "storeUrlIos": "",
-    "privacyUrl": "",
+    "storeUrlIos": "https://apps.apple.com/app/id6843627390",
+    "privacyUrl": "https://whitebeard.games/en/privacy",
     "reviewAfterRuns": 5,
     "reviewEveryDays": 60
   },

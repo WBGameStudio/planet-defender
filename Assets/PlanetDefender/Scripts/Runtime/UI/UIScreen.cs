@@ -160,7 +160,7 @@ namespace PlanetDefender
 
         public SettingsScreen(Transform parent, GameManager game) : base(parent, "Settings", game, true, 0.94f)
         {
-            bool vibration = HapticsService.Supported, store = StoreService.Supported, social = SocialService.Supported;
+            bool vibration = HapticsService.Supported, store = StoreService.ShowRows && (Application.platform != RuntimePlatform.IPhonePlayer || game.Config.mobile.iosPurchases), social = SocialService.Supported;
             int extra = (store ? 2 : 0) + (social ? 1 : 0) + (MobileAdsService.PrivacyOptionsRequired ? 1 : 0);
             card = Modal(column, (vibration ? 444 : 376) + extra * 62 + 34);
             var title = UIKit.Text(card, "Title", Loc.T("settings"), 24, Palette.Text, TextAlignmentOptions.Center, true, 4);
@@ -251,7 +251,7 @@ namespace PlanetDefender
             return b;
         }
 
-        public void Open(System.Action closed) { onClose = closed; Show(); }
+        public void Open(System.Action closed) { onClose = closed; StoreService.Retry(); Show(); }
 
         // Store state changes (price loaded, purchase finished) arrive while the card is open.
         public void RefreshRows()

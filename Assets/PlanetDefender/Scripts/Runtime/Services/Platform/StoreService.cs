@@ -16,28 +16,54 @@ namespace PlanetDefender
         public static string Price { get; private set; } = "";
         public static event Action Changed;
         public static bool Supported => Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer;
+        // Settings shows the purchase rows on phones, and in the editor while the App Review screenshot is rendered.
+        public static bool ShowRows => Supported || PreviewRows;
+#if UNITY_EDITOR
+        public const string PreviewKey = "PD.Shots.StoreRows";
+        static bool PreviewRows => UnityEditor.SessionState.GetBool(PreviewKey, false);
+        public static void PreviewForShots(string price) { Ready = true; Busy = false; Price = price; Changed?.Invoke(); }
+#else
+        const bool PreviewRows = false;
+#endif
 
 #if (UNITY_ANDROID || UNITY_IOS)
         static StoreController store;
         static string productId;
+        static MobileConfig startConfig;
+        static bool connecting;
 
         public static async void Start(MobileConfig config)
         {
-            if (store != null || !Supported) return;
+            if (store != null || connecting || !Supported) return;
+            startConfig = config;
             productId = config.removeAdsProduct;
+            connecting = true;
             try
             {
                 store = UnityIAPServices.StoreController();
                 store.OnProductsFetched += OnProducts;
-                store.OnProductsFetchFailed += f => Debug.LogWarning("IAP products: " + f.FailureReason);
+                store.OnProductsFetchFailed += f => { Debug.LogWarning("IAP products: " + f.FailureReason); Changed?.Invoke(); };
                 store.OnPurchasePending += OnPending;
                 store.OnPurchaseFailed += f => { Busy = false; Debug.LogWarning("IAP purchase failed: " + f.FailureReason); Changed?.Invoke(); };
                 store.OnPurchasesFetched += OnPurchases;
                 store.OnCheckEntitlement += OnEntitlement;
                 await store.Connect();
-                store.FetchProducts(new List<ProductDefinition> { new ProductDefinition(productId, ProductType.NonConsumable) });
+                FetchProducts();
             }
             catch (Exception e) { Debug.LogWarning("IAP start: " + e.Message); store = null; }
+            finally { connecting = false; }
+        }
+
+        static void FetchProducts() =>
+            store.FetchProducts(new List<ProductDefinition> { new ProductDefinition(productId, ProductType.NonConsumable) });
+
+        // Settings calls this each time it opens: a store that failed to connect, or a product list that did not arrive
+        // at launch (offline, App Store slow to answer), gets another try instead of leaving the purchase row disabled.
+        public static void Retry()
+        {
+            if (!Supported || Ready || Busy || connecting) return;
+            if (store == null) { if (startConfig != null) Start(startConfig); return; }
+            try { FetchProducts(); } catch (Exception e) { Debug.LogWarning("IAP retry: " + e.Message); }
         }
 
         static void OnProducts(List<Product> products)
@@ -112,6 +138,7 @@ namespace PlanetDefender
         }
 #else
         public static void Start(MobileConfig config) { }
+        public static void Retry() { }
         public static void BuyRemoveAds() { }
         public static void Restore(Action<bool> done) => done?.Invoke(false);
         static void Unused() { Changed?.Invoke(); Ready = false; Busy = false; Price = ""; }

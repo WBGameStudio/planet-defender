@@ -1049,6 +1049,7 @@
   },
   "mobile": {
     "removeAdsProduct": "games.whitebeard.planetdefender.removeads",
+    "iosPurchases": false,
     "androidInterstitial": "ca-app-pub-3940256099942544/1033173712",
     "androidRewarded": "ca-app-pub-3940256099942544/5224354917",
     "iosInterstitial": "ca-app-pub-3940256099942544/4411468910",

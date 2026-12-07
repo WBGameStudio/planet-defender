@@ -37,7 +37,7 @@ namespace PlanetDefender
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             FirebaseService.Start();
             MobileAdsService.Start(Config.mobile);
-            StoreService.Start(Config.mobile);
+            if (Application.platform != RuntimePlatform.IPhonePlayer || Config.mobile.iosPurchases) StoreService.Start(Config.mobile);
             SocialService.Start(Config.mobile);
 #endif
 #if UNITY_IOS && !UNITY_EDITOR

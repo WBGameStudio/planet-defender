@@ -83,6 +83,8 @@ namespace PlanetDefender
     [Serializable] public sealed class MobileConfig
     {
         public string removeAdsProduct = "games.whitebeard.planetdefender.removeads";
+        // Off: iOS ships without the Remove Ads purchase (no store connection, no Settings rows). Android is unaffected.
+        public bool iosPurchases = true;
         public string androidInterstitial = "ca-app-pub-3940256099942544/1033173712";
         public string androidRewarded = "ca-app-pub-3940256099942544/5224354917";
         public string iosInterstitial = "ca-app-pub-3940256099942544/4411468910";

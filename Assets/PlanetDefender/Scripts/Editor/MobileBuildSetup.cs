@@ -154,7 +154,23 @@ namespace PlanetDefender.EditorTools
                 options = BuildOptions.None,
             });
             lastResult = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+            if (lastResult) SkipCrashlyticsWithoutConfig("Builds/iOS/PlanetDefender");
             Debug.Log($"PD_IOS_BUILD {report.summary.result} errors={report.summary.totalErrors}");
+        }
+
+        // Firebase adds a Crashlytics run script that fails the Xcode archive when GoogleService-Info.plist is missing.
+        // Without the file Firebase stays off at run time anyway, so the script is told to skip instead of failing.
+        static void SkipCrashlyticsWithoutConfig(string path)
+        {
+            if (File.Exists(Path.Combine(path, "GoogleService-Info.plist"))) return;
+            string projectPath = Path.Combine(path, "Unity-iPhone.xcodeproj/project.pbxproj");
+            if (!File.Exists(projectPath)) return;
+            const string start = "shellScript = \"\\n# Define Pods path";
+            const string skip = "shellScript = \"\\nif [ ! -f \\\"${PROJECT_DIR}/GoogleService-Info.plist\\\" ]; then echo \\\"warning: GoogleService-Info.plist missing, Crashlytics step skipped\\\"; exit 0; fi\\n# Define Pods path";
+            string text = File.ReadAllText(projectPath);
+            if (!text.Contains(start)) return;
+            File.WriteAllText(projectPath, text.Replace(start, skip));
+            Debug.Log("PD_IOS_BUILD no GoogleService-Info.plist: Crashlytics run script set to skip");
         }
 
         // Store build for Google Play: a signed App Bundle. The upload key comes from Tools/create-upload-key.sh and its

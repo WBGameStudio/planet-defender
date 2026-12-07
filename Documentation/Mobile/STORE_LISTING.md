@@ -179,7 +179,7 @@ Play anywhere
 • Cloud save with iCloud: your progress follows you to a new device
 • English, Turkish, Russian and Spanish
 
-Free to play with ads. One optional purchase, Remove Ads, switches off the ads that play on their own; reward videos stay your choice. No gold packs and nothing pay-to-win.
+Free to play with ads. Reward videos are always your choice. No purchases, no gold packs and nothing pay-to-win.
 
 Planet surface maps by Solar System Scope (solarsystemscope.com), CC BY 4.0, based on NASA imagery.
 ```
@@ -318,7 +318,7 @@ Her gün yeni bir sebep
 • iCloud ile bulut kaydı: ilerlemen yeni cihazına taşınır
 • Türkçe, İngilizce, Rusça ve İspanyolca
 
-Ücretsiz oyun, reklam içerir. Tek ve isteğe bağlı satın alma olan Reklamları Kaldır, kendiliğinden açılan reklamları kapatır; ödüllü videoları izleyip izlememek yine sana kalmış. Altın paketi yok, parayla üstünlük yok.
+Ücretsiz oyun, reklam içerir. Ödüllü videoları izleyip izlememek sana kalmış. Satın alma yok, altın paketi yok, parayla üstünlük yok.
 
 Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0, NASA görüntülerine dayanır.
 ```
@@ -457,7 +457,7 @@ Gezegen yüzey haritaları: Solar System Scope (solarsystemscope.com), CC BY 4.0
 • Облачное сохранение через iCloud: прогресс переедет на новое устройство
 • Русский, английский, турецкий и испанский языки
 
-Игра бесплатная, есть реклама. Единственная покупка, «Убрать рекламу», необязательна: она отключает рекламу, которая запускается сама. Видео за награду смотришь только по желанию. Никаких наборов золота и преимуществ за деньги.
+Игра бесплатная, есть реклама. Видео за награду смотришь только по желанию. Никаких покупок, наборов золота и преимуществ за деньги.
 
 Карты поверхности планет: Solar System Scope (solarsystemscope.com), CC BY 4.0, на основе снимков NASA.
 ```
@@ -596,7 +596,7 @@ Juega donde quieras
 • Guardado en la nube con iCloud: tu progreso te acompaña a un nuevo dispositivo
 • Español, inglés, turco y ruso
 
-Gratis con anuncios. Una única compra opcional, Quitar anuncios, desactiva los anuncios que aparecen solos; ver vídeos con recompensa sigue siendo decisión tuya. Sin packs de oro y sin pagar para ganar.
+Gratis con anuncios. Ver vídeos con recompensa siempre es decisión tuya. Sin compras, sin packs de oro y sin pagar para ganar.
 
 Mapas de superficie de los planetas: Solar System Scope (solarsystemscope.com), CC BY 4.0, basados en imágenes de la NASA.
 ```
